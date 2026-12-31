@@ -1,0 +1,58 @@
+# Duo Mobile
+
+**Duo Mobile** (`bscott.duomobile`) connects the native **Pi Duo** iPhone app to your own [Pi Roam](https://pi.dev/) server. It provides session lists, chat, Home Screen widget data, native extension panels and session panes for documents and images.
+
+This repository is the **server plugin only**. It does not include the iOS app or grant access to its private TestFlight. Using Pi Roam in your phone's browser instead? [Duo Mode](https://github.com/bscott/pi-duo) is a separate layout plugin. Neither plugin requires the other.
+
+## Install
+
+On the computer running Pi Roam, have the **Pi owner** run the following with Pi Roam running. Tested against Pi Roam 1.12.0. Git must be available on the server.
+
+```sh
+pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.3.1
+```
+
+Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness and Coding plugins enabled. No separate web server, port or API key is needed. If you already installed a local copy, update that installation instead of adding a second source.
+
+This command pins a release. To upgrade, review the [changelog](CHANGELOG.md) and install the new tag using the same command with its version. To disable the plugin, use the Plugins page or `pi-roam plugin off bscott.duomobile`.
+
+## Connect an iPhone
+
+1. Make sure the phone can reach your Pi at its trusted, direct HTTPS address. A localhost address on the server won't work from the phone.
+2. In Pi Roam, open **Your settings → Sign-ins and security → Sign in another device**.
+3. Copy the one-time link without opening it. Paste it into **Pi Duo → Connect your Pi**, verify the hostname and tap **Connect**. Never paste this link into chat or a GitHub issue.
+4. To revoke access, remove the sign-in in Pi Roam's security settings. Disabling the plugin does not revoke sign-ins.
+
+If Pi Duo cannot find the plugin, confirm that it was installed on the same Pi as the sign-in link. If a session is missing, check the signed-in person's access in Pi Roam. An empty Extensions list is normal until you install a compatible provider.
+
+## What access does it have?
+
+The plugin adds one authenticated route to Pi Roam. Requests run as the signed-in person, not as an administrator or agent. The app can read visible sessions and send messages or create sessions where granted. Recent chat excludes private reasoning, expanded mentions, tool arguments, raw tool text and compaction summaries. Optional activity markers, authorized images and document text are separate. The plugin does not retrieve HTML widget source.
+
+Install only trusted plugins: they run on the server. Never post device links, tokens, private transcripts or screenshots of sensitive data in a bug report. See [SECURITY.md](SECURITY.md) for private reporting.
+
+## Build a native extension
+
+Any author can supply declarative panels without changing the iOS app. From a checkout of this repository, run:
+
+```sh
+node starter.mjs ../field-notes example.field-notes
+```
+
+This creates a standalone read-only example with its own README. It does not install anything. See the [panel contract](duo-panel.ts) and [API guide](API.md) for grants, commands, and session panes.
+
+## Development
+
+Use Node.js 26.15.1 or newer and npm. The tests run temporary Pi servers with a simulated model provider; no model account or phone is required.
+
+```sh
+git clone https://github.com/bscott/pi-duo-mobile.git
+cd pi-duo-mobile
+npm ci --ignore-scripts
+npm run check
+npm test
+```
+
+To work from a checkout **instead of** installing from a Git tag, run `pi-roam plugin install "$PWD"` in that checkout. After edits, run the checks and `pi-roam apply`.
+
+[MIT license](LICENSE) · Independent community plugin, not an official Pi Roam release.

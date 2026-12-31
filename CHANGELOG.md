@@ -1,0 +1,21 @@
+# Duo Mobile
+
+## [0.3.1]
+
+First standalone GitHub release. Report the companion version in the signed-in inbox, improve request validation, and include self-contained extension tests and setup instructions. Older clients can continue to use the same endpoint.
+
+## [0.3.0]
+
+Add optional session panes: foreground shown events, recent Open cards, Markdown reads and authorized conversation image downloads. No changes required for older clients.
+
+## [0.2.1]
+
+Show the sender’s queued follow-ups in chat and reach further back during long runs. Add a portable starter for third-party native panel authors.
+
+## [0.2.0]
+
+Discover optional Duo v1 panels from live server contributions. Read structured content and invoke scoped actions as the signed-in person. Add opt-in tool, context and model activity markers to chat.
+
+## [0.1.0]
+
+Initial native Duo companion: session status, project picker, session creation, recent messages and text follow-ups.
