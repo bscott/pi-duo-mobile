@@ -1,5 +1,9 @@
 # Duo Mobile
 
+## [0.5.0]
+
+Pi Duo build 14: start outside a project, pick a one-session working folder, or create a project on an authorized device and start there. Added permission-aware start options and directory browsing. Global sessions now return the same empty project ID used to start them. Existing clients can continue using `create`.
+
 ## [0.4.0]
 
 Add native file attachments for Pi Duo build 13. `sessions` advertises support; `attach` reserves an upload through Pi Files and `sendFiles` submits native mentions with or without text. Queued and committed messages show filenames, not expanded content. Text-only clients keep using `send`.

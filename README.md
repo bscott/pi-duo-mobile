@@ -9,7 +9,7 @@ This repository is the **server plugin only**. It does not include the iOS app o
 On the computer running Pi Roam, have the **Pi owner** run the following with Pi Roam running. Tested against Pi Roam 1.12.0. Git must be available on the server.
 
 ```sh
-pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.4.0
+pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.5.0
 ```
 
 Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness, Coding, Files and Mentions plugins enabled. No separate web server, port or API key is needed. If you already installed a local copy, update that installation instead of adding a second source.
@@ -24,6 +24,12 @@ This command pins a release. To upgrade, review the [changelog](CHANGELOG.md) an
 4. To revoke access, remove the sign-in in Pi Roam's security settings. Disabling the plugin does not revoke sign-ins.
 
 If Pi Duo cannot find the plugin, confirm that it was installed on the same Pi as the sign-in link. If a session is missing, check the signed-in person's access in Pi Roam. An empty Extensions list is normal until you install a compatible provider.
+
+## Start a session
+
+In Pi Duo build 14 or later, **No project** starts at Global. Use your normal defaults or choose an online device and an existing folder just for this session. **New project** saves the device and folder for future sessions. Choose whether to inherit access from Global or make the project private. After creation the project stays saved even if you cancel before starting a session.
+
+**This device** means the Pi server, not the phone. The picker shows devices where you have Use at Global. Browse from the home folder or enter a full path and tap **Go**. The picker lists directories, not file contents. An unavailable device cannot be selected. If you were invited to a project only, you can still start sessions there where granted.
 
 ## What access does it have?
 

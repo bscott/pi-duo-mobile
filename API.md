@@ -9,6 +9,17 @@
 
 `npm run check` and `npm test` run validation and an isolated test Pi with a faux provider.
 
+## Starting sessions · Pi Duo build 14+ (server 0.5.0+)
+
+`sessions` includes `projectSetup: true` when these actions are supported. Don’t infer creation permission from visibility in the inbox. All actions use the person’s current grants. POST fields are strings. Responses are not cached.
+
+- `startOptions` returns `{global, canProject, projects: [{id,title}]}`. `global` allows a session without a project. `canProject` permits project creation at Global. Projects are limited to those where Pi allows making sessions.
+- `devices` returns `{devices: [{id,name,ready}]}` with Use at Global. Require `ready` for selection. `folders` takes `machine` (a device ID), `folder` (full path or `""` for home) and optional `hidden` (`"1"` to include hidden directories). Returns `{folder,parent,entries:[{name,path}],more}`. The parent is null at a filesystem root. Up to 1,000 directories; when `more` is true, enter a path directly to reach an unlisted folder. Uses Pi Files, not the server process’s filesystem.
+- `createProject` takes `title` (required, up to 100 UTF-16 units), `machine`, `folder` (the resolved path from `folders`) and `private` (`"1"` private, `"0"` inherit access). It creates a real project at Global with Pi’s model defaults. Returns `{id}`. Start a session separately via `create` with that project ID. If session creation fails, **reuse the project**.
+- `create` with `project: ""` uses Global defaults. `createAt` takes `title` (may be empty), `machine` and resolved `folder` to set a one-session location at Global without a project. Both return `{id}`. Never retry an unconfirmed creation blindly. Do not send location fields to `create`.
+
+A changed path or unavailable machine can return 409, an unreadable folder 422, malformed input 400, and access refusal 403. Re-select rather than switching machines silently. Existing `sessions` and `create` clients need no migration.
+
 ## Composer attachments · Pi Duo build 13+ (server 0.4.0+)
 
 Check for `attachments: true` at the **top level** of `sessions`, not in `companion`. Without it, offer text only. `send` rejects an `attachments` field. Never fall back to a text send on attachment failure.

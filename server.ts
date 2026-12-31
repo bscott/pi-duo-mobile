@@ -21,6 +21,7 @@ import { Attachments, attachmentIds, uploadInfo, uuid } from "./attachments.ts";
 import { DuoPanels, type Extension } from "./duo-panel.ts";
 import { documentText, imagesOf, resources, watchPanes } from "./panes.ts";
 import { mobilePlugin as mobile, mobileVersion } from "./plugin.ts";
+import { locations, startOptions } from "./projects.ts";
 import { pendingInputs, transcript } from "./transcript.ts";
 
 const recent = mobile.selection("recent", {
@@ -43,7 +44,8 @@ const projects = mobile.selection("projects", {
 // Selections require presence, so start at their own topmost memberships in that case.
 async function rootsOf(ctx: Ctx) {
 	const root = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
-	if ((await until(root.info, () => true, ctx)).present) return [{ workspace: PI_WORKSPACE, kind: "", name: "" }];
+	const info = await until(root.info, () => true, ctx);
+	if (info.present) return { globalId: info.workspace, roots: [{ workspace: PI_WORKSPACE, kind: "", name: "" }] };
 	const grants = await ctx.get(RolePlaces, {
 		under: PI_WORKSPACE,
 		kind: "",
@@ -53,7 +55,10 @@ async function rootsOf(ctx: Ctx) {
 	});
 	const { rows } = await until(grants.list, () => true, ctx);
 	const mine = new Set(rows.map((r) => r.workspace));
-	return rows.filter((r) => !r.path.some((p) => p.workspace !== r.workspace && mine.has(p.workspace)));
+	return {
+		globalId: info.workspace,
+		roots: rows.filter((r) => !r.path.some((p) => p.workspace !== r.workspace && mine.has(p.workspace))),
+	};
 }
 async function rows(selection: typeof recent.name, ctx: Ctx, workspace: WorkspaceId, all = true) {
 	const list = await ctx.get(SelectionList, { selection, workspace, screen: mobile.id("inbox") });
@@ -123,8 +128,19 @@ async function handle(
 			);
 			return { kind: "json", headers: { "cache-control": "no-store" }, value: { available: true } };
 		}
+		if (
+			action === "startOptions" ||
+			action === "devices" ||
+			action === "folders" ||
+			action === "createProject" ||
+			action === "createAt"
+		) {
+			const value = action === "startOptions" ? await startOptions(ctx) : await locations(args, ctx);
+			if (typeof value === "number") return { kind: "error", status: value };
+			return { kind: "json", headers: { "cache-control": "no-store" }, value };
+		}
 		if (action === "sessions") {
-			const roots = await rootsOf(ctx);
+			const { globalId, roots } = await rootsOf(ctx);
 			const collect = async (selection: typeof recent.name, all = true) => {
 				const result = [];
 				for (const { workspace: root } of roots) result.push(...(await rows(selection, ctx, root, all)));
@@ -139,7 +155,7 @@ async function handle(
 			const sessions = [...unique.values()].map((r) => ({
 				id: r.row,
 				title: r.name || "Untitled session",
-				project: r.parent,
+				project: r.parent === globalId ? PI_WORKSPACE : r.parent,
 				status: r.attention,
 				updated: r.touchedAt,
 				conversation: (r.summary as SessionSummary | null)?.main ?? "1",
@@ -155,7 +171,7 @@ async function handle(
 					sessions.push({
 						id: workspace,
 						title: info.name || "Untitled session",
-						project: info.parent ?? PI_WORKSPACE,
+						project: info.parent === globalId ? PI_WORKSPACE : (info.parent ?? PI_WORKSPACE),
 						status: activity.attention,
 						updated: activity.touchedAt,
 						conversation: (activity.summary as SessionSummary | null)?.main ?? "1",
@@ -170,6 +186,7 @@ async function handle(
 				headers: { "cache-control": "no-store" },
 				value: {
 					attachments: true,
+					projectSetup: true,
 					companion: { id: "bscott.duomobile", version: mobileVersion },
 					extensions: Array.from(panels, ([id, { title, subtitle, symbol }]) => ({ id, title, subtitle, symbol })),
 					sessions,
@@ -178,6 +195,7 @@ async function handle(
 			};
 		}
 		if (action === "create") {
+			if ("machine" in args || "folder" in args) return bad;
 			if (
 				typeof project !== "string" ||
 				checkValue(WorkspaceId, project) !== undefined ||
