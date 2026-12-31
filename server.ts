@@ -5,6 +5,7 @@ import {
 	contribute,
 	defineFacet,
 	PI_WORKSPACE,
+	RolePlaces,
 	SelectionList,
 	SessionId,
 	until,
@@ -16,6 +17,7 @@ import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { Http, type HttpRequest, type HttpResponse, serveSelections } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, type SessionSummary, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
+import { Attachments, attachmentIds, uploadInfo, uuid } from "./attachments.ts";
 import { DuoPanels, type Extension } from "./duo-panel.ts";
 import { documentText, imagesOf, resources, watchPanes } from "./panes.ts";
 import { mobilePlugin as mobile, mobileVersion } from "./plugin.ts";
@@ -32,9 +34,29 @@ const active = mobile.selection("active", {
 	where: attention("working", "needs-you", "failed"),
 	sort: [{ by: "touchedAt", dir: "desc" }],
 });
-const projects = mobile.selection("projects", { kinds: [Project], depth: "below", sort: [{ by: "name", dir: "asc" }] });
-async function rows(selection: typeof recent.name, ctx: Ctx, all = true) {
-	const list = await ctx.get(SelectionList, { selection, workspace: PI_WORKSPACE, screen: mobile.id("inbox") });
+const projects = mobile.selection("projects", {
+	kinds: [Project],
+	depth: "below",
+	sort: [{ by: "name", dir: "asc" }],
+});
+// Global can be only an inert breadcrumb for people invited to a project or session.
+// Selections require presence, so start at their own topmost memberships in that case.
+async function rootsOf(ctx: Ctx) {
+	const root = await ctx.get(Workspace, { workspace: PI_WORKSPACE });
+	if ((await until(root.info, () => true, ctx)).present) return [{ workspace: PI_WORKSPACE, kind: "", name: "" }];
+	const grants = await ctx.get(RolePlaces, {
+		under: PI_WORKSPACE,
+		kind: "",
+		containers: false,
+		makes: "",
+		activity: false,
+	});
+	const { rows } = await until(grants.list, () => true, ctx);
+	const mine = new Set(rows.map((r) => r.workspace));
+	return rows.filter((r) => !r.path.some((p) => p.workspace !== r.workspace && mine.has(p.workspace)));
+}
+async function rows(selection: typeof recent.name, ctx: Ctx, workspace: WorkspaceId, all = true) {
+	const list = await ctx.get(SelectionList, { selection, workspace, screen: mobile.id("inbox") });
 	const watch = await list.list.watch(ctx);
 	watch.start(async () => {});
 	try {
@@ -51,7 +73,12 @@ async function rows(selection: typeof recent.name, ctx: Ctx, all = true) {
 const bad = { kind: "error", status: 400 } as const;
 const denied = { kind: "error", status: 403 } as const;
 
-async function handle(req: HttpRequest, ctx: Ctx, panels: ReadonlyMap<string, Extension>): Promise<HttpResponse> {
+async function handle(
+	req: HttpRequest,
+	ctx: Ctx,
+	panels: ReadonlyMap<string, Extension>,
+	uploads: Attachments,
+): Promise<HttpResponse> {
 	if (
 		ctx.principal?.kind !== "person" ||
 		req.query.size ||
@@ -97,13 +124,19 @@ async function handle(req: HttpRequest, ctx: Ctx, panels: ReadonlyMap<string, Ex
 			return { kind: "json", headers: { "cache-control": "no-store" }, value: { available: true } };
 		}
 		if (action === "sessions") {
+			const roots = await rootsOf(ctx);
+			const collect = async (selection: typeof recent.name, all = true) => {
+				const result = [];
+				for (const { workspace: root } of roots) result.push(...(await rows(selection, ctx, root, all)));
+				return result;
+			};
 			const [latest, busy, places] = await Promise.all([
-				rows(recent.name, ctx, false),
-				rows(active.name, ctx),
-				rows(projects.name, ctx),
+				collect(recent.name, false),
+				collect(active.name),
+				collect(projects.name),
 			]);
 			const unique = new Map([...latest, ...busy].map((r) => [r.row, r]));
-			const sessions = Array.from(unique.values(), (r) => ({
+			const sessions = [...unique.values()].map((r) => ({
 				id: r.row,
 				title: r.name || "Untitled session",
 				project: r.parent,
@@ -111,14 +144,36 @@ async function handle(req: HttpRequest, ctx: Ctx, panels: ReadonlyMap<string, Ex
 				updated: r.touchedAt,
 				conversation: (r.summary as SessionSummary | null)?.main ?? "1",
 			}));
+			// A selection lists descendants, not the root itself. Include directly shared roots too.
+			const choices = places.map((r) => ({ id: r.row, title: r.name }));
+			for (const { workspace, kind, name } of roots) {
+				if (kind === SessionWorkspace.name) {
+					const session = await ctx.get(Workspace, { workspace });
+					if (!session.activity) continue;
+					const info = await until(session.info, () => true, ctx);
+					const activity = await until(session.activity, () => true, ctx);
+					sessions.push({
+						id: workspace,
+						title: info.name || "Untitled session",
+						project: info.parent ?? PI_WORKSPACE,
+						status: activity.attention,
+						updated: activity.touchedAt,
+						conversation: (activity.summary as SessionSummary | null)?.main ?? "1",
+					});
+				} else if (kind === Project.name) choices.push({ id: workspace, title: name });
+			}
+			choices.sort((a, b) => a.title.localeCompare(b.title));
+			if (roots.some((r) => r.workspace === PI_WORKSPACE)) choices.unshift({ id: PI_WORKSPACE, title: "Global" });
+			sessions.sort((a, b) => b.updated - a.updated);
 			return {
 				kind: "json",
 				headers: { "cache-control": "no-store" },
 				value: {
+					attachments: true,
 					companion: { id: "bscott.duomobile", version: mobileVersion },
 					extensions: Array.from(panels, ([id, { title, subtitle, symbol }]) => ({ id, title, subtitle, symbol })),
 					sessions,
-					projects: [{ id: PI_WORKSPACE, title: "Global" }, ...places.map((r) => ({ id: r.row, title: r.name }))],
+					projects: choices,
 				},
 			};
 		}
@@ -145,6 +200,8 @@ async function handle(req: HttpRequest, ctx: Ctx, panels: ReadonlyMap<string, Ex
 		if (
 			(action !== "thread" &&
 				action !== "send" &&
+				action !== "attach" &&
+				action !== "sendFiles" &&
 				action !== "image" &&
 				action !== "document" &&
 				action !== "watchPanes") ||
@@ -155,19 +212,39 @@ async function handle(req: HttpRequest, ctx: Ctx, panels: ReadonlyMap<string, Ex
 			checkValue(ConversationKey, conversation) !== undefined
 		)
 			return bad;
-		if (
-			action === "send" &&
-			(typeof text !== "string" ||
-				!text.trim() ||
-				text.length > 12000 ||
-				typeof requestId !== "string" ||
-				!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(requestId))
-		)
-			return bad;
-		const thread = await ctx.get(AgentConversation, {
-			session: session as SessionId,
-			conversation: conversation as ConversationKey,
-		});
+		const target = { session: session as SessionId, conversation: conversation as ConversationKey };
+		if (action === "attach") {
+			const upload = uploadInfo(args.name, args.size);
+			if (
+				!upload ||
+				Object.keys(args).some((k) => !["action", "session", "conversation", "name", "size"].includes(k))
+			)
+				return bad;
+			const thread = await ctx.get(AgentConversation, target);
+			if (!thread.submit || !thread.entries) return denied;
+			// The grant is session-wide. Check that the requested conversation exists before issuing a PUT.
+			await thread.entries({ limit: 1 }, ctx);
+			const value = await uploads.attach(target, upload, ctx);
+			if (value === 429) return { kind: "error", status: 429 };
+			return { kind: "json", headers: { "cache-control": "no-store" }, value };
+		}
+		if (action === "send" || action === "sendFiles") {
+			if (typeof text !== "string" || text.length > 12000 || typeof requestId !== "string" || !uuid.test(requestId))
+				return bad;
+			let ids: string[] | undefined;
+			if (action === "sendFiles") {
+				ids = attachmentIds(args.attachments);
+				const fields = ["action", "session", "conversation", "text", "requestId", "attachments"];
+				if (!ids || Object.keys(args).some((k) => !fields.includes(k))) return bad;
+			} else if (!text.trim() || "attachments" in args) return bad;
+			const thread = await ctx.get(AgentConversation, target);
+			if (!thread.submit) return denied;
+			const parts = ids ? await uploads.parts(target, ids, text, ctx) : [text];
+			if (typeof parts === "number") return { kind: "error", status: parts };
+			await thread.submit({ parts, whenBusy: "followUp", requestId: `duo:${requestId}` }, ctx);
+			return { kind: "json", headers: { "cache-control": "no-store" }, value: { sent: true } };
+		}
+		const thread = await ctx.get(AgentConversation, target);
 		if (action === "watchPanes" || action === "document") {
 			if (!thread.entries) return denied;
 			const value =
@@ -193,11 +270,6 @@ async function handle(req: HttpRequest, ctx: Ctx, panels: ReadonlyMap<string, Ex
 				size: bytes.length,
 				read: async (start, length) => bytes.subarray(start, start + length),
 			};
-		}
-		if (action === "send" && typeof text === "string" && typeof requestId === "string") {
-			if (!thread.submit) return denied;
-			await thread.submit({ parts: [text], whenBusy: "followUp", requestId: `duo:${requestId}` }, ctx);
-			return { kind: "json", headers: { "cache-control": "no-store" }, value: { sent: true } };
 		}
 		if (typeof ctx.principal.person !== "string" || !thread.entries || !thread.view) return denied;
 		// One snapshot for both sides of the queue-to-history transition: no gap or double echo.
@@ -258,8 +330,9 @@ export default defineFacet((host) => {
 	});
 	contribute(host, mobile.id("http"), (self) => {
 		const panels = self.registry(DuoPanels);
+		const uploads = new Attachments();
 		self.contribute(Http, {
-			routes: { [`POST ${mobile.route("v1")}`]: { handler: (req, ctx) => handle(req, ctx, panels.value) } },
+			routes: { [`POST ${mobile.route("v1")}`]: { handler: (req, ctx) => handle(req, ctx, panels.value, uploads) } },
 		});
 		return {};
 	});

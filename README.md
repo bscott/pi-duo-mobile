@@ -1,6 +1,6 @@
 # Duo Mobile
 
-**Duo Mobile** (`bscott.duomobile`) connects the native **Pi Duo** iPhone app to your own [Pi Roam](https://pi.dev/) server. It provides session lists, chat, Home Screen widget data, native extension panels and session panes for documents and images.
+**Duo Mobile** (`bscott.duomobile`) connects the native **Pi Duo** iPhone app to your own [Pi Roam](https://pi.dev/) server. It provides session lists, chat with attachments, Home Screen widget data, native extension panels and session panes for documents and images.
 
 This repository is the **server plugin only**. It does not include the iOS app or grant access to its private TestFlight. Using Pi Roam in your phone's browser instead? [Duo Mode](https://github.com/bscott/pi-duo) is a separate layout plugin. Neither plugin requires the other.
 
@@ -9,10 +9,10 @@ This repository is the **server plugin only**. It does not include the iOS app o
 On the computer running Pi Roam, have the **Pi owner** run the following with Pi Roam running. Tested against Pi Roam 1.12.0. Git must be available on the server.
 
 ```sh
-pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.3.1
+pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.4.0
 ```
 
-Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness and Coding plugins enabled. No separate web server, port or API key is needed. If you already installed a local copy, update that installation instead of adding a second source.
+Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness, Coding, Files and Mentions plugins enabled. No separate web server, port or API key is needed. If you already installed a local copy, update that installation instead of adding a second source.
 
 This command pins a release. To upgrade, review the [changelog](CHANGELOG.md) and install the new tag using the same command with its version. To disable the plugin, use the Plugins page or `pi-roam plugin off bscott.duomobile`.
 
@@ -28,6 +28,8 @@ If Pi Duo cannot find the plugin, confirm that it was installed on the same Pi a
 ## What access does it have?
 
 The plugin adds one authenticated route to Pi Roam. Requests run as the signed-in person, not as an administrator or agent. The app can read visible sessions and send messages or create sessions where granted. Recent chat excludes private reasoning, expanded mentions, tool arguments, raw tool text and compaction summaries. Optional activity markers, authorized images and document text are separate. The plugin does not retrieve HTML widget source.
+
+With Pi Duo build 13 or later, you can attach up to six files per message (16 MiB each, 32 MiB total). As in the web composer, files upload to the session’s machine through Pi Files. Sending shares their names as mentions and can make their contents available to the agent. Uploaded files may remain on that machine even if you don’t send the message. Treat upload links as secrets.
 
 Install only trusted plugins: they run on the server. Never post device links, tokens, private transcripts or screenshots of sensitive data in a bug report. See [SECURITY.md](SECURITY.md) for private reporting.
 

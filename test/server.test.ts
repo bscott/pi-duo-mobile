@@ -60,11 +60,13 @@ it("uses caller grants, project defaults, real transcripts and idempotent sends"
 		const res = await post({ action: "sessions" });
 		assert.equal(res.status, 200);
 		const data = (await res.json()) as {
+			attachments: boolean;
 			companion: { id: string; version: string };
 			extensions: unknown[];
 			sessions: { id: string; conversation: string }[];
 			projects: { id: string }[];
 		};
+		assert.equal(data.attachments, true);
 		assert.deepEqual(data.extensions, []);
 		const manifest = JSON.parse(await readFile("plugin.json", "utf8"));
 		assert.deepEqual(data.companion, { id: manifest.name, version: manifest.version });

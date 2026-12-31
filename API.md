@@ -2,12 +2,24 @@
 
 `POST /x/bscott.duomobile/v1` takes JSON, authenticated by Pi with the person's bearer. No custom listener, account store or elevated context. The app sends `action`:
 
-- `sessions`: `companion: {id, version}` (since 0.3.1; optional on older servers), recent visible sessions plus working, failed and needs-you sessions across projects, and the project picker. Uses Pi's selection windows, including subsequent pages for status and projects.
+- `sessions`: `companion: {id, version}` (since 0.3.1; optional on older servers), recent visible sessions plus working, failed and needs-you sessions across projects, and the project picker. Uses Pi's selection windows, including subsequent pages for status and projects. If Global is only an inert ancestor, the inbox starts at the caller’s own topmost memberships, including directly shared sessions.
 - `create`: `project`, `title` (empty to name from first message). Inherits location, privacy and model defaults. No prompt sent. Not idempotent: refresh before repeating if the connection fails.
 - `thread`: `session`, `conversation`. Recent person and assistant text plus your own queued follow-ups (`queued: true`, negative IDs). One conversation snapshot; fetch up to four earlier pages for tool-heavy runs. Not a full transcript or live token stream. Optional `details` is a comma-separated allowlist: `context` (compaction and handoff markers), `calls` (tool names), `results` (name and success or failure), `usage` (model and total tokens). Each activity row carries `kind` and shares the source entry ID. Never returns image bytes, tool payloads, context summaries or reasoning.
 - `send`: same target plus `text` and a UUID `requestId`. Pi applies the sender's submit grant and deduplicates retries. Queues a follow-up if busy.
 
 `npm run check` and `npm test` run validation and an isolated test Pi with a faux provider.
+
+## Composer attachments · Pi Duo build 13+ (server 0.4.0+)
+
+Check for `attachments: true` at the **top level** of `sessions`, not in `companion`. Without it, offer text only. `send` rejects an `attachments` field. Never fall back to a text send on attachment failure.
+
+All POST fields are strings. Use the same sign-in, `session` and `conversation` throughout. A message takes 1–6 distinct handles in order, up to 16 MiB per file and 32 MiB total.
+
+1. POST `action: "attach"`, `session`, `conversation`, `name` and `size` (positive decimal byte count, e.g. `"123"`). Use a trimmed leaf filename of at most 120 UTF-8 bytes, not `.` or `..`; no slashes, backslashes, colons, control characters, bidi controls or line breaks. Requires Send and access to Pi Files on the conversation’s machine. Returns `{id, url}`: an opaque UUID and a one-use relative Pi Files URL.
+2. Immediately PUT the raw bytes to that exact URL on the **same origin**, including its query, **without** the bearer or redirects. Never log or share the URL: it authenticates this PUT for 60 seconds. Wait for HTTP 200. For a failed or expired PUT, reserve again. Pi Files controls the transfer itself; Duo checks the declared size at reservation and the landed file and size before sending.
+3. POST `action: "sendFiles"`, `session`, `conversation`, `text` (may be `""`), `requestId` (a fresh UUID per message) and `attachments: JSON.stringify([id, ...])` (a string, not an array). Returns `{sent:true}`. Pi submits all files together as `pi.files.file` mentions after the text, as a follow-up if busy. The sender’s queue and committed thread show `@filename` labels without mention expansions.
+
+For a lost send response, retry with the **same requestId** for Pi’s normal deduplication. Handles are scoped to this sign-in, session, conversation and machine and expire after 30 minutes or a plugin restart. HTTP 410 means a handle expired, was lost, the machine changed, or the file is missing or no longer matches: reserve and upload again, keeping the send’s requestId. Another sign-in or conversation is denied (403); an aggregate over 32 MiB returns 413. Too many live handles (96 per sign-in, 1024 per server, including sent files held for retry) returns 429; wait for old handles to expire. Handle expiration does not remove landed files from Pi Files.
 
 ## Native panels · v1 (Pi Duo build 3+)
 

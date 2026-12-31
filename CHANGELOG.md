@@ -1,5 +1,10 @@
 # Duo Mobile
 
+## [0.4.0]
+
+Add native file attachments for Pi Duo build 13. `sessions` advertises support; `attach` reserves an upload through Pi Files and `sendFiles` submits native mentions with or without text. Queued and committed messages show filenames, not expanded content. Text-only clients keep using `send`.
+Also fixes inbox refresh after sending as a participant invited only to a project or session. No Global membership required.
+
 ## [0.3.1]
 
 First standalone GitHub release. Report the companion version in the signed-in inbox, improve request validation, and include self-contained extension tests and setup instructions. Older clients can continue to use the same endpoint.

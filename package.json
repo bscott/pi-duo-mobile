@@ -1,6 +1,6 @@
 {
 	"name": "bscott-duo-mobile",
-	"version": "0.3.1",
+	"version": "0.4.0",
 	"repository": "github:bscott/pi-duo-mobile",
 	"description": "Native Duo chat, extensions and session panes for signed-in Pi users.",
 	"keywords": [
