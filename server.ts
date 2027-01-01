@@ -26,6 +26,7 @@ import {
 } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, type SessionSummary, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
+import { agentBadge, agents, badge, inboxPage } from "./activity.ts";
 import { loadProvider } from "./apns.ts";
 import { Attachments, attachmentIds, uploadInfo, uuid } from "./attachments.ts";
 import { DuoPanels, type Extension } from "./duo-panel.ts";
@@ -203,6 +204,11 @@ async function handle(
 			if (typeof value === "number") return { kind: "error", status: value };
 			return { kind: "json", headers: { "cache-control": "no-store" }, value };
 		}
+		if (action === "requestInbox") {
+			const value = await inboxPage(args, ctx);
+			if (value === 400) return bad;
+			return { kind: "json", headers: { "cache-control": "no-store" }, value };
+		}
 		if (action === "sessions") {
 			const scope = await rootsOf(ctx);
 			const { globalId, roots } = scope;
@@ -228,6 +234,8 @@ async function handle(
 				value: {
 					attachments: true,
 					modelPicker: true,
+					activityInbox: true,
+					...(args.badges === "1" ? { requestCount: await badge(ctx).catch(() => null) } : {}),
 					pushAvailable: await push.ready(ctx),
 					projectSetup: true,
 					companion: { id: "bscott.duomobile", version: mobileVersion },
@@ -260,6 +268,7 @@ async function handle(
 		}
 		if (
 			(action !== "thread" &&
+				action !== "agents" &&
 				action !== "models" &&
 				action !== "modelStatus" &&
 				action !== "setModel" &&
@@ -321,6 +330,10 @@ async function handle(
 			return { kind: "json", headers: { "cache-control": "no-store" }, value: { sent: true } };
 		}
 		const thread = await ctx.get(AgentConversation, target);
+		if (action === "agents") {
+			if (!thread.view || !thread.entries || !(await until(thread.view, () => true, ctx))) return denied;
+			return { kind: "json", headers: { "cache-control": "no-store" }, value: await agents(target.session, ctx) };
+		}
 		if (action === "models" || action === "modelStatus" || action === "setModel") {
 			if (!thread.view || !thread.entries) return denied;
 			const view = (await until(thread.view, () => true, ctx)) as ConversationView | null;
@@ -419,6 +432,7 @@ async function handle(
 			headers: { "cache-control": "no-store" },
 			value: {
 				messages: [...messages, ...pending],
+				...(args.agents === "1" ? { agentBadge: await agentBadge(target.session, ctx).catch(() => null) } : {}),
 				...(controls
 					? {
 							controls: {

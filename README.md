@@ -9,7 +9,7 @@ This repository is the **server plugin only**. It does not include the iOS app o
 On the computer running Pi Roam, have the **Pi owner** run the following with Pi Roam running. Tested against Pi Roam 1.12.0. Git must be available on the server.
 
 ```sh
-pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.9.0
+pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.10.0
 ```
 
 Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness, Coding, Model providers, Files and Mentions plugins enabled. Chat needs no separate web server, port or API key. If you already installed a local copy, update that installation instead of adding a second source.
@@ -24,6 +24,12 @@ This command pins a release. To upgrade, review the [changelog](CHANGELOG.md) an
 4. To revoke access, remove the sign-in in Pi Roam's security settings. Disabling the plugin does not revoke sign-ins.
 
 If Pi Duo cannot find the plugin, confirm that it was installed on the same Pi as the sign-in link. If a session is missing, check the signed-in person's access in Pi Roam. An empty Extensions list is normal until you install a compatible provider.
+
+## Requests and subagents
+
+In Pi Duo build 21, open **Requests** from Sessions or the chat title to review requests across the selected Pi. The badge counts requests Pi says you can act on, not failed sessions or other people’s requests. Switch between **For you**, **Open** and **Closed**. The list shows categories, places, times and status, not the contents of a form. Tap to open Pi’s authenticated detail. Pi checks permission and current state again. Nothing is automatically submitted.
+
+Use the session title → **Subagents** to see current and archived agents, working status and recent visible messages. This view cannot start, stop, message or archive an agent. Drafts and run controls in the main chat are unchanged.
 
 ## Model and usage
 

@@ -17,6 +17,9 @@ export function prompt(row: RequestView, session: SessionId, key: string) {
 		!Number.isSafeInteger(Number(ref.entry))
 	)
 		return undefined;
+	return { id: row.request, kind: category(row) };
+}
+export function category(row: RequestView) {
 	const input = row.input;
 	const provider =
 		input &&
@@ -32,7 +35,7 @@ export function prompt(row: RequestView, session: SessionId, key: string) {
 			: row.type === "pi.things.question"
 				? "question"
 				: "review";
-	return { id: row.request, kind };
+	return kind;
 }
 
 export async function prompts(session: SessionId, key: string, ctx: Ctx) {

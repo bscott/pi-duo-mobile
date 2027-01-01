@@ -96,17 +96,47 @@ it("shows Make only to the responder in the right conversation, without prefill 
 			throw Error("No committed Make request");
 		}, context);
 		assert.equal((await read({})).requests, undefined);
+		const count = async (auth = token) =>
+			((await (await post({ action: "sessions", badges: "1" }, auth)).json()) as { requestCount: number })
+				.requestCount;
+		const inbox = async (section: string, auth = token) => {
+			const res = await post({ action: "requestInbox", section }, auth);
+			assert.equal(res.status, 200);
+			assert.equal(res.headers.get("cache-control"), "no-store");
+			return (await res.json()) as { rows: { id: string; state: string; kind: string }[]; next: string | null };
+		};
+		assert.equal(await count(), 1);
+		assert.equal(await count(reader), 0);
+		const todo = await inbox("actionable");
+		assert.equal(todo.next, null);
+		assert.equal(todo.rows[0]?.id, request);
+		assert.equal(todo.rows[0]?.kind, "provider");
+		assert.equal(todo.rows[0]?.state, "actionable");
+		assert.deepEqual(Object.keys(todo.rows[0]!).sort(), ["id", "kind", "place", "raised", "state"]);
+		assert.doesNotMatch(JSON.stringify(todo), /Private test purpose|Private suggestion/);
+		assert.deepEqual((await inbox("open")).rows, todo.rows);
+		assert.deepEqual((await inbox("closed")).rows, []);
+		assert.deepEqual((await inbox("actionable", reader)).rows, []);
+		assert.equal((await post({ action: "requestInbox", section: "wrong" })).status, 400);
+		assert.equal((await post({ action: "requestInbox", section: "open", after: 0 })).status, 400);
+		assert.equal((await post({ action: "requestInbox", section: "open", answer: "yes" })).status, 400);
 		const shown = await read(query);
 		assert.deepEqual(shown.requests, [{ id: request, kind: "provider" }]);
 		assert.doesNotMatch(JSON.stringify(shown), /Private test purpose|Private suggestion/);
 		assert.deepEqual((await read(query, reader)).requests, []);
 		const stranger = server.token(await person(server, { name: "Other" }, context));
 		assert.equal((await post({ action: "thread", ...base, ...query }, stranger)).status, 403);
+		assert.deepEqual((await inbox("actionable", stranger)).rows, []);
 		await client.root(async (ctx) => {
 			const detail = await ctx.get(Request, { request });
 			await detail.decline!({}, ctx);
 		}, context);
 		assert.deepEqual((await read(query)).requests, []);
+		assert.equal(await count(), 0);
+		assert.deepEqual((await inbox("actionable")).rows, []);
+		const closed = await inbox("closed");
+		assert.equal(closed.rows[0]?.id, request);
+		assert.equal(closed.rows[0]?.state, "declined");
 	} finally {
 		await server.close(context);
 	}

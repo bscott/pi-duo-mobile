@@ -1,5 +1,9 @@
 # Duo Mobile
 
+## [0.10.0]
+
+Pi Duo build 21: the signed-in person’s paged request Inbox (actionable, all open and closed), an optional exact actionable count, and read-only session subagent lists and activity counts. Existing chat and form links keep working. No new mutation endpoints.
+
 ## [0.9.0]
 
 Pi Duo build 20: list readable models offered to a session, change the model and its supported thinking level for one conversation with Configure, and inspect last measured context and Pi-reported cost. No default, provider account or credential changes.

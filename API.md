@@ -9,6 +9,14 @@
 
 `npm run check` and `npm test` run validation and an isolated test Pi with a faux provider.
 
+## Requests and agents · server 0.10.0+
+
+`sessions` advertises `activityInbox: true`. Send `badges: "1"` for `requestCount`, Pi’s exact count of actionable requests for the caller (null if unavailable). This is independent of session attention. No count is inferred from the first page.
+
+- `requestInbox` + `section` (`actionable`, `open`, `closed`) and optional `after` → `{rows,next}`. A page has up to 25 entries in Pi’s order. Use the returned opaque `next` as `after` until null. Rows contain `id`, `kind` (same fixed categories as chat), `place` (the visible workspace path), `raised` (epoch ms) and `state` (actionable, waiting, unavailable, answered, declined, resolved, expired or closed). No description, input, tool reference, answer or participant list. Only Pi’s official detail page handles a response.
+- `agents` + `session`, `conversation` → `{active,archived}` for the readable session. `active` means not archived, not necessarily working. Each item has `conversation`, `name`, `state` (busy, idle, stopped or failed), `updated` (epoch ms), `forked` and optional model ID `model`. No run detail, raw tool data or paths. Read a conversation via `thread` with its key; use the normal caller’s grants.
+- `thread` + `agents: "1"` adds `agentBadge` for that session (non-archived `total` and `busy`, or null if unavailable). Never treat a count or a list entry as permission to modify a request or an agent.
+
 ## Models and usage · server 0.9.0+
 
 `sessions` advertises `modelPicker: true`. The following actions require both `session` and `conversation`. The conversation must exist and be readable. As with chat, use the signed-in person’s own bearer; the server returns no-store responses.
