@@ -30,6 +30,7 @@ import { documentText, imagesOf, resources, watchPanes } from "./panes.ts";
 import { mobilePlugin as mobile, mobileVersion } from "./plugin.ts";
 import { locations, startOptions } from "./projects.ts";
 import { Push } from "./push.ts";
+import { prompts } from "./requests.ts";
 import { pendingInputs, transcript } from "./transcript.ts";
 
 const recent = mobile.selection("recent", {
@@ -354,6 +355,9 @@ async function handle(
 			value: {
 				messages: [...messages, ...pending],
 				more: before !== undefined,
+				...(args.requests === "1"
+					? { requests: await prompts(target.session, conversation, ctx).catch(() => []) }
+					: {}),
 				...(args.panes === "1" ? { panes: await resources(session as SessionId, items, ctx) } : {}),
 			},
 		};

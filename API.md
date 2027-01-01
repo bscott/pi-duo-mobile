@@ -9,6 +9,12 @@
 
 `npm run check` and `npm test` run validation and an isolated test Pi with a faux provider.
 
+## Pending requests · server 0.7.0+
+
+`thread` with `requests: "1"` adds `requests: [{ id, kind }]`, newest first. `kind` is `provider`, `make`, `question` or `review`. The caller’s 100 newest actionable Inbox rows are checked for a visible committed entry in this exact session and conversation. Expired, withdrawn, answered, declined and inaccessible requests are omitted. A failed Inbox lookup yields no buttons, not a failed conversation. Without the flag (or on older servers), the property is absent.
+
+Treat `id` as an opaque request identifier, never an address or a capability. Open the connected Pi’s authenticated Inbox detail after a tap. The Pi form owns the final confirmation, credential flow and authority checks. There is no native answer or approval endpoint.
+
 ## Opt-in push · server 0.6.0+
 
 `sessions` adds a top-level `pushAvailable` boolean. Only `true` means a provider is configured. An absent flag means an older server. See [APNs setup](APNS.md). No credentials are included or required for chat. Push actions require a direct, authenticated device-link sign-in, not a relay. Use only the string fields below; no custom recipients, alert text, URLs or targets.

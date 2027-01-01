@@ -1,5 +1,9 @@
 # Duo Mobile
 
+## [0.7.0]
+
+Pi Duo build 18: opt into pending Make, model provider, question and review buttons in chat. Only a request identifier and a fixed UI category are returned. Pi Roam’s own authenticated Inbox form still checks access, handles sign-in and asks the person to confirm. No answering endpoint or push setup required.
+
 ## [0.6.0]
 
 Add optional, sign-in-scoped iPhone notifications for new answers, failed runs and actionable Pi requests. `sessions` reports provider availability; `push` manages a profile’s subscription and `pushTest` sends a fixed test. Push is off by default and requires private APNs setup by the app owner. No change required for chat or older clients.

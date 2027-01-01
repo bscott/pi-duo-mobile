@@ -9,7 +9,7 @@ This repository is the **server plugin only**. It does not include the iOS app o
 On the computer running Pi Roam, have the **Pi owner** run the following with Pi Roam running. Tested against Pi Roam 1.12.0. Git must be available on the server.
 
 ```sh
-pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.6.0
+pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.7.0
 ```
 
 Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness, Coding, Files and Mentions plugins enabled. Chat needs no separate web server, port or API key. If you already installed a local copy, update that installation instead of adding a second source.
@@ -72,3 +72,7 @@ npm test
 To work from a checkout **instead of** installing from a Git tag, run `pi-roam plugin install "$PWD"` in that checkout. After edits, run the checks and `pi-roam apply`.
 
 [MIT license](LICENSE) · Independent community plugin, not an official Pi Roam release.
+
+## Pending requests
+
+Build 18 can show a **Make…** or **Review…** button in the chat that raised a request, even without notifications. The full form belongs to Pi Roam. For a model provider, finish sign-in and return to that same form to press **Make**. The companion never forwards the fields, answers, sign-in codes or credentials in the chat API.
