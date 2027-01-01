@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { INPUT_ENTRY } from "@earendil-works/pi-roam/v1/harness";
-import { pendingInputs, transcript } from "../transcript.ts";
+import { activeRun, pendingInputs, recovery, transcript } from "../transcript.ts";
 
 it("only projects opted-in metadata and never private entry contents", () => {
 	const entries = [
@@ -77,4 +77,18 @@ it("shows queued follow-ups only to their sender, excluding the envelope, chat, 
 		{ id: -23, author: "You · Queued", assistant: false, text: "second question", queued: true },
 	]);
 	assert.deepEqual(pendingInputs(undefined, "one"), []);
+	const rich = pendingInputs(doc, "one", true);
+	assert.equal(rich[0]?.plain, false);
+	assert.equal(rich[0]?.text, "second question");
+	assert.deepEqual(recovery([{ item: 22, said: "suggestion", mentions: [{ subject: "private" }] }]), [{ item: 22 }]);
+	assert.deepEqual(recovery([{ item: 23, said: "x".repeat(12001), mentions: [] }]), [{ item: 23 }]);
+});
+
+it("keeps the stop target across tool rounds but not across runs", () => {
+	assert.equal(activeRun(undefined), undefined);
+	assert.equal(activeRun({ runFailure: { taskId: 3 } }), undefined);
+	assert.equal(activeRun({ run: { inputs: [7], taskId: 3 } }), "s:7");
+	assert.equal(activeRun({ run: { inputs: [7, 8], taskId: 9 } }), "s:7");
+	assert.equal(activeRun({ run: { inputs: [], taskId: 9 } }), "t:9");
+	assert.equal(activeRun({ run: { inputs: [10], taskId: 9 } }), "s:10");
 });

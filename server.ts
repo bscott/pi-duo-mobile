@@ -31,7 +31,7 @@ import { mobilePlugin as mobile, mobileVersion } from "./plugin.ts";
 import { locations, startOptions } from "./projects.ts";
 import { Push } from "./push.ts";
 import { prompts } from "./requests.ts";
-import { pendingInputs, transcript } from "./transcript.ts";
+import { activeRun, pendingInputs, recovery, transcript } from "./transcript.ts";
 
 const recent = mobile.selection("recent", {
 	kinds: [SessionWorkspace],
@@ -254,6 +254,11 @@ async function handle(
 		}
 		if (
 			(action !== "thread" &&
+				action !== "steer" &&
+				action !== "steerFiles" &&
+				action !== "withdraw" &&
+				action !== "restore" &&
+				action !== "stop" &&
 				action !== "send" &&
 				action !== "attach" &&
 				action !== "sendFiles" &&
@@ -283,11 +288,11 @@ async function handle(
 			if (value === 429) return { kind: "error", status: 429 };
 			return { kind: "json", headers: { "cache-control": "no-store" }, value };
 		}
-		if (action === "send" || action === "sendFiles") {
+		if (action === "send" || action === "sendFiles" || action === "steer" || action === "steerFiles") {
 			if (typeof text !== "string" || text.length > 12000 || typeof requestId !== "string" || !uuid.test(requestId))
 				return bad;
 			let ids: string[] | undefined;
-			if (action === "sendFiles") {
+			if (action === "sendFiles" || action === "steerFiles") {
 				ids = attachmentIds(args.attachments);
 				const fields = ["action", "session", "conversation", "text", "requestId", "attachments"];
 				if (!ids || Object.keys(args).some((k) => !fields.includes(k))) return bad;
@@ -296,10 +301,49 @@ async function handle(
 			if (!thread.submit) return denied;
 			const parts = ids ? await uploads.parts(target, ids, text, ctx) : [text];
 			if (typeof parts === "number") return { kind: "error", status: parts };
-			await thread.submit({ parts, whenBusy: "followUp", requestId: `duo:${requestId}` }, ctx);
+			await thread.submit(
+				{
+					parts,
+					whenBusy: action === "steer" || action === "steerFiles" ? "steer" : "followUp",
+					requestId: `duo:${requestId}`,
+				},
+				ctx,
+			);
 			return { kind: "json", headers: { "cache-control": "no-store" }, value: { sent: true } };
 		}
 		const thread = await ctx.get(AgentConversation, target);
+		if (action === "stop" || action === "withdraw" || action === "restore") {
+			const reply = (changed: boolean) =>
+				({ kind: "json", headers: { "cache-control": "no-store" }, value: { changed } }) as const;
+			if (!thread.view || typeof ctx.principal.person !== "string") return denied;
+			const view = (await until(thread.view, () => true, ctx)) as ConversationView | null;
+			if (!view) return denied;
+			if (action === "stop") {
+				if (!thread.abort) return denied;
+				if (typeof args.run !== "string" || !/^[st]:[1-9]\d{0,15}$/.test(args.run)) return bad;
+				// Refuse a stale tap. Pi's stop method targets the conversation, not a task.
+				if (activeRun(view.docs["pi.live"]) !== args.run) return reply(false);
+				await thread.abort(ctx);
+				return reply(true);
+			}
+			if (
+				typeof args.item !== "string" ||
+				!/^[1-9]\d{0,15}$/.test(args.item) ||
+				!Number.isSafeInteger(Number(args.item))
+			)
+				return bad;
+			const item = Number(args.item);
+			if (action === "restore") {
+				if (!thread.returned || !thread.take) return denied;
+				const mine = recovery(await until(thread.returned, () => true, ctx));
+				if (!mine.some((row) => row.item === item && row.text !== undefined)) return reply(false);
+				return reply(await thread.take({ item }, ctx));
+			}
+			if (!thread.withdraw) return denied;
+			const mine = pendingInputs(view.docs["pi.inbox"], ctx.principal.person, true);
+			if (!mine.some((row) => row.id === -1 - item && row.plain)) return reply(false);
+			return reply((await thread.withdraw({ item }, ctx)) === "withdrawn");
+		}
 		if (action === "watchPanes" || action === "document") {
 			if (!thread.entries) return denied;
 			const value =
@@ -348,12 +392,26 @@ async function handle(
 			messages = [...transcript(page.items, details), ...messages];
 			before = page.more && first && first.id > 1 ? ((first.id - 1) as EntryRecord["id"]) : undefined;
 		}
-		const pending = pendingInputs(view.docs["pi.inbox"], ctx.principal.person);
+		const controls = args.controls === "1";
+		const pending = pendingInputs(view.docs["pi.inbox"], ctx.principal.person, controls);
+		const run = activeRun(view.docs["pi.live"]);
+		const returned =
+			controls && thread.returned && thread.take ? recovery(await until(thread.returned, () => true, ctx)) : [];
 		return {
 			kind: "json",
 			headers: { "cache-control": "no-store" },
 			value: {
 				messages: [...messages, ...pending],
+				...(controls
+					? {
+							controls: {
+								send: !!thread.submit,
+								withdraw: !!thread.withdraw,
+								...(run ? { run, stop: !!thread.abort } : {}),
+								returned,
+							},
+						}
+					: {}),
 				more: before !== undefined,
 				...(args.requests === "1"
 					? { requests: await prompts(target.session, conversation, ctx).catch(() => []) }

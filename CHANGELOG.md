@@ -1,5 +1,9 @@
 # Duo Mobile
 
+## [0.8.0]
+
+Pi Duo build 19: discover live run and message controls by permission, explicitly steer or queue, stop the current conversation, withdraw your pending text, or recover stopped text into a draft. Previous clients keep their existing follow-up behavior. Rich messages stay with Pi Roam so attachments and mentions aren't stripped.
+
 ## [0.7.0]
 
 Pi Duo build 18: opt into pending Make, model provider, question and review buttons in chat. Only a request identifier and a fixed UI category are returned. Pi Roam’s own authenticated Inbox form still checks access, handles sign-in and asks the person to confirm. No answering endpoint or push setup required.

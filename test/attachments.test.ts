@@ -181,10 +181,32 @@ it("lands real Pi Files uploads for one sign-in, shows only labels and retries a
 		};
 		assert.deepEqual(await messages(), []);
 		assert.deepEqual(await (await post(send)).json(), { sent: true });
-		const follow = { ...send, text: "", attachments: JSON.stringify([third.id]), requestId: crypto.randomUUID() };
+		const queued = {
+			...send,
+			text: "Afterwards",
+			attachments: JSON.stringify([third.id]),
+			requestId: crypto.randomUUID(),
+		};
+		assert.equal((await post(queued)).status, 200);
+		const follow = {
+			...send,
+			action: "steerFiles",
+			text: "",
+			attachments: JSON.stringify([third.id]),
+			requestId: crypto.randomUUID(),
+		};
 		assert.equal((await post(follow)).status, 200);
 		assert.deepEqual(await (await post(follow)).json(), { sent: true });
 		assert.equal((await messages()).find((m) => m.text === "@third.txt")?.queued, true);
+		const active = (await (await post({ action: "thread", controls: "1" })).json()) as {
+			messages: { id: number; text: string; delivery?: string; plain?: boolean }[];
+		};
+		const file = active.messages.find((m) => m.text === "@third.txt");
+		assert.equal(file?.delivery, "steer");
+		assert.equal(file?.plain, false);
+		assert.deepEqual(await (await post({ action: "withdraw", item: String(-1 - file!.id) })).json(), {
+			changed: false,
+		});
 		for (let i = 0; ; i++) {
 			const page = await messages();
 			if (page.some((m) => m.text === "Second")) break;
@@ -194,7 +216,7 @@ it("lands real Pi Files uploads for one sign-in, shows only labels and retries a
 		assert.deepEqual(await (await post(send)).json(), { sent: true });
 		assert.deepEqual(
 			(await messages()).filter((m) => !m.assistant).map((m) => m.text),
-			["Read\n@test note.txt @second.txt", "@third.txt"],
+			["Read\n@test note.txt @second.txt", "@third.txt", "Afterwards\n@third.txt"],
 		);
 		await client.root(async (ctx) => {
 			const thread = await ctx.get(AgentConversation, {
@@ -203,7 +225,7 @@ it("lands real Pi Files uploads for one sign-in, shows only labels and retries a
 			});
 			const entries = (await thread.entries!({ limit: 20 }, ctx)).items as EntryRecord[];
 			const mentions = entries.filter((e) => e.kind === INPUT_ENTRY).flatMap((e) => inputMentions(e));
-			assert.equal(mentions.length, 3);
+			assert.equal(mentions.length, 4);
 			assert.ok(mentions.every((m) => m.type === "pi.files.file" && m.blocks > 0));
 		}, context);
 		assert.equal(server.errors.length, 0);

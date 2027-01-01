@@ -9,6 +9,18 @@
 
 `npm run check` and `npm test` run validation and an isolated test Pi with a faux provider.
 
+## Run controls · server 0.8.0+
+
+Opt in with `thread` + `controls: "1"`. `controls` contains `send`, `withdraw`, optional live `run` and `stop` permission, and `returned` (up to 16 of your stopped drafts: `item` and optional `text`). Your queued messages also report `delivery` (`steer` or `followUp`) and `plain`. Older clients and servers omit controls. Do not infer Stop from a session badge or Send from Read.
+
+All writes use `session`, `conversation` and the authenticated caller. `steer` and `steerFiles` take the same fields as `send` and `sendFiles` but steer at the next step rather than wait for the end of a run. If idle either starts work. Keep request IDs stable across retries.
+
+- `stop` + `run`: compare the current live run before calling Pi's ordinary conversation Stop. This is a stale-tap guard, not atomic compare-and-stop. It affects everyone in the conversation and withdraws pending messages to their senders. Never automatically retry it.
+- `withdraw` + `item` (decimal string, `-1 - message.id` for a pending row): remove one of your own pending plain texts. Only restore its displayed words to the draft on success. Editing is withdrawal, not a second send.
+- `restore` + `item` (returned item as decimal string): claim a plain-text draft once across devices. Reading never claims it. Messages with mentions, attachments or oversized text are left for the web composer.
+
+These three writes reply `{changed: boolean}`. On `false`, refresh without changing the draft. If disconnected before confirmation, check the current queue before resending anything. No control requires a new server-side identity or grants.
+
 ## Pending requests · server 0.7.0+
 
 `thread` with `requests: "1"` adds `requests: [{ id, kind }]`, newest first. `kind` is `provider`, `make`, `question` or `review`. The caller’s 100 newest actionable Inbox rows are checked for a visible committed entry in this exact session and conversation. Expired, withdrawn, answered, declined and inaccessible requests are omitted. A failed Inbox lookup yields no buttons, not a failed conversation. Without the flag (or on older servers), the property is absent.

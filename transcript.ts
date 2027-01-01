@@ -1,4 +1,4 @@
-import { INPUT_ENTRY, inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
+import { drawnInput, INPUT_ENTRY, inputAuthor, inputMentions, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
 // Export only on-screen text; never send raw entries, prompts, expanded mentions, tool arguments or reasoning.
 export function transcript(items: readonly unknown[], details?: unknown) {
@@ -66,7 +66,7 @@ export function transcript(items: readonly unknown[], details?: unknown) {
 
 // A queued input is not yet an entry. Only show the caller's own pending words.
 // Negative IDs keep them distinct from positive entry IDs even on the first Duo build.
-export function pendingInputs(doc: unknown, person: string) {
+export function pendingInputs(doc: unknown, person: string, controls = false) {
 	type Pending = { id: number; mode: string; entry?: { kind: string; data?: unknown }; content?: unknown };
 	const inbox = doc as { items?: Pending[] } | undefined;
 	return (inbox?.items ?? []).flatMap(({ id, mode, entry, content }) => {
@@ -74,10 +74,43 @@ export function pendingInputs(doc: unknown, person: string) {
 			return [];
 		const author = inputAuthor(entry);
 		if (author?.kind !== "person" || author.person !== person) return [];
-		const text = saidParts(content, entry)
-			.flatMap((p) => (p.type === "text" ? [p.text] : []))
-			.join("\n")
-			.trim();
-		return text ? [{ id: -1 - id, author: "You · Queued", assistant: false, text, queued: true }] : [];
+		const parts = saidParts(content, entry);
+		const words = parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
+		const text = words.trim();
+		const plain =
+			inputMentions(entry).length === 0 &&
+			drawnInput(entry) === undefined &&
+			parts.length === 1 &&
+			words.length <= 12000;
+		return text
+			? [
+					{
+						id: -1 - id,
+						author: controls && mode === "steer" ? "You · Steering" : "You · Queued",
+						assistant: false,
+						text: controls && plain ? words : text,
+						queued: true,
+						...(controls ? { delivery: mode, plain } : {}),
+					},
+				]
+			: [];
 	});
+}
+
+// As in Pi's Stop reporter, the initial submission survives tool rounds.
+export function activeRun(raw: unknown) {
+	const run = (raw as { run?: { inputs?: number[]; taskId?: number } } | undefined)?.run;
+	const first = run?.inputs?.[0];
+	const id = first ?? run?.taskId;
+	return id !== undefined && Number.isSafeInteger(id) && id > 0
+		? `${first === undefined ? "t" : "s"}:${id}`
+		: undefined;
+}
+
+// Don't flatten mention chips or steal a returned draft from another device.
+export function recovery(rows: readonly { item: number; said: string; mentions: readonly unknown[] }[]) {
+	return rows.slice(0, 16).map(({ item, said, mentions }) => ({
+		item,
+		...(mentions.length === 0 && said.trim() && said.length <= 12000 ? { text: said } : {}),
+	}));
 }
