@@ -2,7 +2,7 @@
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "bscott.duomobile",
 	"title": "Duo Mobile",
-	"version": "0.5.0",
+	"version": "0.6.0",
 	"description": "Native Duo chat, extensions and session panes for signed-in Pi users.",
 	"requires": ["pi.sessions", "pi.harness", "pi.coding"]
 }

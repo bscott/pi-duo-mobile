@@ -61,12 +61,18 @@ it("uses caller grants, project defaults, real transcripts and idempotent sends"
 		assert.equal(res.status, 200);
 		const data = (await res.json()) as {
 			attachments: boolean;
+			pushAvailable: boolean;
 			companion: { id: string; version: string };
 			extensions: unknown[];
 			sessions: { id: string; conversation: string }[];
 			projects: { id: string }[];
 		};
 		assert.equal(data.attachments, true);
+		assert.equal(data.pushAvailable, false);
+		const instance = crypto.randomUUID();
+		const push = { action: "push", instance, events: "done", token: instance.replaceAll("-", "") };
+		assert.deepEqual(await (await post(push)).json(), { enabled: false, available: false });
+		assert.deepEqual(await (await post({ action: "pushTest", instance })).json(), { sent: false });
 		assert.deepEqual(data.extensions, []);
 		const manifest = JSON.parse(await readFile("plugin.json", "utf8"));
 		assert.deepEqual(data.companion, { id: manifest.name, version: manifest.version });

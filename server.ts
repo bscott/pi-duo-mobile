@@ -14,14 +14,22 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
-import { Http, type HttpRequest, type HttpResponse, serveSelections } from "@earendil-works/pi-roam/v1/server";
+import {
+	Http,
+	type HttpRequest,
+	type HttpResponse,
+	ServerRuntime,
+	serveSelections,
+} from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, type SessionSummary, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
+import { loadProvider } from "./apns.ts";
 import { Attachments, attachmentIds, uploadInfo, uuid } from "./attachments.ts";
 import { DuoPanels, type Extension } from "./duo-panel.ts";
 import { documentText, imagesOf, resources, watchPanes } from "./panes.ts";
 import { mobilePlugin as mobile, mobileVersion } from "./plugin.ts";
 import { locations, startOptions } from "./projects.ts";
+import { Push } from "./push.ts";
 import { pendingInputs, transcript } from "./transcript.ts";
 
 const recent = mobile.selection("recent", {
@@ -75,6 +83,49 @@ async function rows(selection: typeof recent.name, ctx: Ctx, workspace: Workspac
 		await watch.stop();
 	}
 }
+type Roots = Awaited<ReturnType<typeof rootsOf>>;
+
+async function collect(ctx: Ctx, { roots }: Roots, selection: typeof recent.name, all = true) {
+	const result = [];
+	for (const { workspace } of roots) result.push(...(await rows(selection, ctx, workspace, all)));
+	return result;
+}
+
+// One visibility rule for the app and for notifications, including project-only invitations.
+async function visibleSessions(ctx: Ctx, scope: Roots) {
+	const [latest, busy] = await Promise.all([
+		collect(ctx, scope, recent.name, false),
+		collect(ctx, scope, active.name),
+	]);
+	const unique = new Map([...latest, ...busy].map((r) => [r.row, r]));
+	const sessions = [...unique.values()].map(({ row, name, parent, attention, touchedAt, summary }) => ({
+		id: row,
+		name,
+		parent,
+		attention,
+		touchedAt,
+		summary: summary as SessionSummary | null,
+	}));
+	// A selection lists descendants, not the root itself.
+	for (const { workspace, kind } of scope.roots) {
+		if (kind !== SessionWorkspace.name) continue;
+		const session = await ctx.get(Workspace, { workspace });
+		if (!session.activity) continue;
+		const info = await until(session.info, () => true, ctx);
+		if (!info.present) continue;
+		const activity = await until(session.activity, () => true, ctx);
+		sessions.push({
+			id: workspace,
+			name: info.name,
+			parent: info.parent ?? PI_WORKSPACE,
+			attention: activity.attention,
+			touchedAt: activity.touchedAt,
+			summary: activity.summary as SessionSummary | null,
+		});
+	}
+	return sessions;
+}
+
 const bad = { kind: "error", status: 400 } as const;
 const denied = { kind: "error", status: 403 } as const;
 
@@ -83,6 +134,7 @@ async function handle(
 	ctx: Ctx,
 	panels: ReadonlyMap<string, Extension>,
 	uploads: Attachments,
+	push: Push,
 ): Promise<HttpResponse> {
 	if (
 		ctx.principal?.kind !== "person" ||
@@ -102,6 +154,12 @@ async function handle(
 	const { action, session, conversation, text, requestId, project, title, details } = args;
 	// Use the person's own context throughout. The same admission rules and per-method grants as the web composer apply.
 	try {
+		if (action === "push" || action === "pushTest") {
+			if (req.provenance.kind === "relayed") return denied;
+			const value = await push.action(args, ctx);
+			if (typeof value === "number") return { kind: "error", status: value };
+			return { kind: "json", headers: { "cache-control": "no-store" }, value };
+		}
 		if (action === "panel" || action === "perform") {
 			if (typeof args.panel !== "string") return bad;
 			const provider = panels.get(args.panel);
@@ -140,43 +198,20 @@ async function handle(
 			return { kind: "json", headers: { "cache-control": "no-store" }, value };
 		}
 		if (action === "sessions") {
-			const { globalId, roots } = await rootsOf(ctx);
-			const collect = async (selection: typeof recent.name, all = true) => {
-				const result = [];
-				for (const { workspace: root } of roots) result.push(...(await rows(selection, ctx, root, all)));
-				return result;
-			};
-			const [latest, busy, places] = await Promise.all([
-				collect(recent.name, false),
-				collect(active.name),
-				collect(projects.name),
-			]);
-			const unique = new Map([...latest, ...busy].map((r) => [r.row, r]));
-			const sessions = [...unique.values()].map((r) => ({
-				id: r.row,
+			const scope = await rootsOf(ctx);
+			const { globalId, roots } = scope;
+			const [visible, places] = await Promise.all([visibleSessions(ctx, scope), collect(ctx, scope, projects.name)]);
+			const sessions = visible.map((r) => ({
+				id: r.id,
 				title: r.name || "Untitled session",
 				project: r.parent === globalId ? PI_WORKSPACE : r.parent,
 				status: r.attention,
 				updated: r.touchedAt,
-				conversation: (r.summary as SessionSummary | null)?.main ?? "1",
+				conversation: r.summary?.main ?? "1",
 			}));
-			// A selection lists descendants, not the root itself. Include directly shared roots too.
 			const choices = places.map((r) => ({ id: r.row, title: r.name }));
 			for (const { workspace, kind, name } of roots) {
-				if (kind === SessionWorkspace.name) {
-					const session = await ctx.get(Workspace, { workspace });
-					if (!session.activity) continue;
-					const info = await until(session.info, () => true, ctx);
-					const activity = await until(session.activity, () => true, ctx);
-					sessions.push({
-						id: workspace,
-						title: info.name || "Untitled session",
-						project: info.parent === globalId ? PI_WORKSPACE : (info.parent ?? PI_WORKSPACE),
-						status: activity.attention,
-						updated: activity.touchedAt,
-						conversation: (activity.summary as SessionSummary | null)?.main ?? "1",
-					});
-				} else if (kind === Project.name) choices.push({ id: workspace, title: name });
+				if (kind === Project.name) choices.push({ id: workspace, title: name });
 			}
 			choices.sort((a, b) => a.title.localeCompare(b.title));
 			if (roots.some((r) => r.workspace === PI_WORKSPACE)) choices.unshift({ id: PI_WORKSPACE, title: "Global" });
@@ -186,6 +221,7 @@ async function handle(
 				headers: { "cache-control": "no-store" },
 				value: {
 					attachments: true,
+					pushAvailable: await push.ready(ctx),
 					projectSetup: true,
 					companion: { id: "bscott.duomobile", version: mobileVersion },
 					extensions: Array.from(panels, ([id, { title, subtitle, symbol }]) => ({ id, title, subtitle, symbol })),
@@ -349,8 +385,17 @@ export default defineFacet((host) => {
 	contribute(host, mobile.id("http"), (self) => {
 		const panels = self.registry(DuoPanels);
 		const uploads = new Attachments();
+		const runtime = self.registry(ServerRuntime);
+		const push = new Push(async (ctx) => visibleSessions(ctx, await rootsOf(ctx)));
+		self.onLive(async (ctx) => {
+			const { dataDir, host } = runtime.value;
+			const provider = await loadProvider(dataDir).catch(() => undefined);
+			await push.live(dataDir, host, provider, ctx);
+		});
 		self.contribute(Http, {
-			routes: { [`POST ${mobile.route("v1")}`]: { handler: (req, ctx) => handle(req, ctx, panels.value, uploads) } },
+			routes: {
+				[`POST ${mobile.route("v1")}`]: { handler: (req, ctx) => handle(req, ctx, panels.value, uploads, push) },
+			},
 		});
 		return {};
 	});

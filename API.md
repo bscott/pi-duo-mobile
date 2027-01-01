@@ -9,6 +9,22 @@
 
 `npm run check` and `npm test` run validation and an isolated test Pi with a faux provider.
 
+## Opt-in push · server 0.6.0+
+
+`sessions` adds a top-level `pushAvailable` boolean. Only `true` means a provider is configured. An absent flag means an older server. See [APNs setup](APNS.md). No credentials are included or required for chat. Push actions require a direct, authenticated device-link sign-in, not a relay. Use only the string fields below; no custom recipients, alert text, URLs or targets.
+
+- `push`: `instance` (a stable, lowercase, hyphenated UUID generated for this local profile), `events` (comma-separated, distinct subset of `done`, `failed`, `request`), and `token` (the device’s current APNs token as lowercase hex, 16–256 bytes, no spaces). Repost on token rotation or preference changes. Updates replace the full selection. Returns `{enabled:boolean,available:boolean}`. Without a provider, registration returns both false and does not save a new token.
+- `push` with `instance` and `events: ""` and **no** `token` removes that registration, including when the provider is unavailable. Unregister before disconnecting. The person, sign-in and instance must match. Removing an absent registration is a no-op.
+- `pushTest`: `instance` only. Sends one fixed test to that registration, not to a token supplied by the caller. Returns `{sent:boolean}`; `true` means APNs accepted it, not that it was displayed. A missing registration or provider returns false.
+
+Responses are uncached. Bad fields return 400, missing or refused credentials 401/403, conflicting registration (including a token in use by another profile) 409, and limits 429. Four registrations per person, 64 per Pi. Per minute: 20 changed registrations per person or token, 240 per Pi; one test per token, two per person, 30 per Pi. Automated delivery drops excess alerts (eight per token, 32 per person, 120 per Pi each minute) rather than queueing them. A storage problem can return 503; never assume an unsuccessful opt-out persisted. Revoke the sign-in if in doubt.
+
+APNs payload: `{aps:{alert:{title,body},sound:"default"},instance,event,target}`. Alert text is fixed. Use `instance` to select the local profile. `done` and `failed` target a session UUID; `request` targets an opaque Pi RequestId; `test` targets `""`. Never treat an alert as authorization. Recheck the destination with the signed-in Pi when opening.
+
+Monitoring runs inside the live server facet with the subscriber’s current grants. It checks `MySignIns`, reads the same visible session windows as `sessions` and uses `RequestInbox.actionablePage` for unanswered requests, **not** `needs-you`. Only advancing `SessionSummary.answeredAt` marks an answer; a stop alone does not. A failed run takes precedence. Polling coalesces changes; requests resolved between polls, events outside the window or during outages, and transient delivery errors can be missed. No replay on registration or restart. Invalid tokens and revoked sign-ins are removed when detected.
+
+The Pi’s private data directory holds `duo-mobile-push.json` (0600): person ID, sign-in ID, instance, event choices and APNs device token, never a bearer or content. Protect this file and any backups. Delivery baselines and rate limits are in memory only.
+
 ## Starting sessions · Pi Duo build 14+ (server 0.5.0+)
 
 `sessions` includes `projectSetup: true` when these actions are supported. Don’t infer creation permission from visibility in the inbox. All actions use the person’s current grants. POST fields are strings. Responses are not cached.

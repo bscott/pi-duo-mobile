@@ -1,5 +1,9 @@
 # Duo Mobile
 
+## [0.6.0]
+
+Add optional, sign-in-scoped iPhone notifications for new answers, failed runs and actionable Pi requests. `sessions` reports provider availability; `push` manages a profile’s subscription and `pushTest` sends a fixed test. Push is off by default and requires private APNs setup by the app owner. No change required for chat or older clients.
+
 ## [0.5.0]
 
 Pi Duo build 14: start outside a project, pick a one-session working folder, or create a project on an authorized device and start there. Added permission-aware start options and directory browsing. Global sessions now return the same empty project ID used to start them. Existing clients can continue using `create`.

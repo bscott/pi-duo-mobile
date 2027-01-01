@@ -9,10 +9,10 @@ This repository is the **server plugin only**. It does not include the iOS app o
 On the computer running Pi Roam, have the **Pi owner** run the following with Pi Roam running. Tested against Pi Roam 1.12.0. Git must be available on the server.
 
 ```sh
-pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.5.0
+pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.6.0
 ```
 
-Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness, Coding, Files and Mentions plugins enabled. No separate web server, port or API key is needed. If you already installed a local copy, update that installation instead of adding a second source.
+Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness, Coding, Files and Mentions plugins enabled. Chat needs no separate web server, port or API key. If you already installed a local copy, update that installation instead of adding a second source.
 
 This command pins a release. To upgrade, review the [changelog](CHANGELOG.md) and install the new tag using the same command with its version. To disable the plugin, use the Plugins page or `pi-roam plugin off bscott.duomobile`.
 
@@ -24,6 +24,14 @@ This command pins a release. To upgrade, review the [changelog](CHANGELOG.md) an
 4. To revoke access, remove the sign-in in Pi Roam's security settings. Disabling the plugin does not revoke sign-ins.
 
 If Pi Duo cannot find the plugin, confirm that it was installed on the same Pi as the sign-in link. If a session is missing, check the signed-in person's access in Pi Roam. An empty Extensions list is normal until you install a compatible provider.
+
+## Optional notifications
+
+Push is **off by default**. It requires a compatible Pi Duo build and [direct APNs setup](APNS.md) by the iOS app owner on a trusted Pi. Most installations won’t have those credentials. Don’t request, share or install someone else’s Apple signing key. Chat and widgets work without push.
+
+On a configured Pi, connect by a direct sign-in link. Choose which alerts to receive on this phone: new final answers, failed runs or new approvals and questions you can answer. A test alert checks whether Apple accepts a notification for the registered phone. Delivery is best effort. The plugin checks for changes about every ten seconds while subscribed; brief events can be missed. It doesn’t send a backlog on restart.
+
+Alerts use generic wording. Apple receives the device token, event type, local profile ID and a routing ID (session or request), not your Pi address, titles, messages, question text or failure details. The plugin keeps the token and subscription in the Pi’s private data directory, never the sign-in bearer. Turn notifications off in Pi Duo to unregister. If you’ve lost the phone, revoke its sign-in in Pi Roam; alerts already handed to Apple may still arrive.
 
 ## Start a session
 
