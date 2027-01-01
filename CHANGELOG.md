@@ -1,5 +1,9 @@
 # Duo Mobile
 
+## [0.9.0]
+
+Pi Duo build 20: list readable models offered to a session, change the model and its supported thinking level for one conversation with Configure, and inspect last measured context and Pi-reported cost. No default, provider account or credential changes.
+
 ## [0.8.0]
 
 Pi Duo build 19: discover live run and message controls by permission, explicitly steer or queue, stop the current conversation, withdraw your pending text, or recover stopped text into a draft. Previous clients keep their existing follow-up behavior. Rich messages stay with Pi Roam so attachments and mentions aren't stripped.

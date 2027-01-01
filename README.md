@@ -9,10 +9,10 @@ This repository is the **server plugin only**. It does not include the iOS app o
 On the computer running Pi Roam, have the **Pi owner** run the following with Pi Roam running. Tested against Pi Roam 1.12.0. Git must be available on the server.
 
 ```sh
-pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.8.0
+pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.9.0
 ```
 
-Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness, Coding, Files and Mentions plugins enabled. Chat needs no separate web server, port or API key. If you already installed a local copy, update that installation instead of adding a second source.
+Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness, Coding, Model providers, Files and Mentions plugins enabled. Chat needs no separate web server, port or API key. If you already installed a local copy, update that installation instead of adding a second source.
 
 This command pins a release. To upgrade, review the [changelog](CHANGELOG.md) and install the new tag using the same command with its version. To disable the plugin, use the Plugins page or `pi-roam plugin off bscott.duomobile`.
 
@@ -24,6 +24,12 @@ This command pins a release. To upgrade, review the [changelog](CHANGELOG.md) an
 4. To revoke access, remove the sign-in in Pi Roam's security settings. Disabling the plugin does not revoke sign-ins.
 
 If Pi Duo cannot find the plugin, confirm that it was installed on the same Pi as the sign-in link. If a session is missing, check the signed-in person's access in Pi Roam. An empty Extensions list is normal until you install a compatible provider.
+
+## Model and usage
+
+In Pi Duo build 20, tap the model in chat or choose **Model & usage** under the session title. Select a model and supported thinking level, then apply the change to this conversation. This is a shared setting, not a personal preference. Only callers with Configure can change it. A request already in flight can still use the previous model. Provider accounts, keys and defaults stay in Pi Roam.
+
+Context is the latest measurement available in the recent conversation, not a running estimate. Session cost includes subagents; amounts are Pi’s reported USD estimates, not an invoice. Missing readings are not assumed to be zero.
 
 ## Optional notifications
 

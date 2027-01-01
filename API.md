@@ -9,6 +9,14 @@
 
 `npm run check` and `npm test` run validation and an isolated test Pi with a faux provider.
 
+## Models and usage · server 0.9.0+
+
+`sessions` advertises `modelPicker: true`. The following actions require both `session` and `conversation`. The conversation must exist and be readable. As with chat, use the signed-in person’s own bearer; the server returns no-store responses.
+
+- `modelStatus` → `current` (null or `{provider,model,thinking}`), `usage` (null or `{tokens,input,output,cacheRead,cacheWrite}` for the latest measured successful assistant step in the current view after any reset/compaction), `cost` (null or `{session,conversation,last}` in USD; `last` can be null). Session spend covers all conversations, including archived subagents. Measurements do not count subsequent unsent or unmeasured work. No content, provider login or model definitions are returned.
+- `models` adds `editable` and `options` with `{provider,providerName,model,title,levels,window}`. These are the session’s offered chat models whose providers the person can read. The pair `(provider, model)` identifies a model. `levels` lists the supported thinking values; `window` is in tokens.
+- `setModel` requires `provider`, `model`, `thinking` and `expected` (the previous `current` serialized as a JSON **string**, including `"null"` for none). Checks Configure, archive state, current offers, level and previous choice before calling Pi’s conversation-specific setter. Returns `{saved:true}`. HTTP 409 means reload and review, not automatic retry. The check is not an atomic compare-and-swap. No new message, default change or provider configuration is performed.
+
 ## Run controls · server 0.8.0+
 
 Opt in with `thread` + `controls: "1"`. `controls` contains `send`, `withdraw`, optional live `run` and `stop` permission, and `returned` (up to 16 of your stopped drafts: `item` and optional `text`). Your queued messages also report `delivery` (`steer` or `followUp`) and `plain`. Older clients and servers omit controls. Do not infer Stop from a session badge or Send from Read.

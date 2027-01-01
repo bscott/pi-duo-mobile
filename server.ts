@@ -1,3 +1,4 @@
+import type { PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
 import {
 	attention,
 	type Ctx,
@@ -14,18 +15,21 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
 import {
 	Http,
 	type HttpRequest,
 	type HttpResponse,
 	ServerRuntime,
 	serveSelections,
+	thingAs,
 } from "@earendil-works/pi-roam/v1/server";
 import { AgentConversation, type SessionSummary, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
 import { loadProvider } from "./apns.ts";
 import { Attachments, attachmentIds, uploadInfo, uuid } from "./attachments.ts";
 import { DuoPanels, type Extension } from "./duo-panel.ts";
+import { modelAction, type ProviderReader } from "./models.ts";
 import { documentText, imagesOf, resources, watchPanes } from "./panes.ts";
 import { mobilePlugin as mobile, mobileVersion } from "./plugin.ts";
 import { locations, startOptions } from "./projects.ts";
@@ -136,6 +140,7 @@ async function handle(
 	panels: ReadonlyMap<string, Extension>,
 	uploads: Attachments,
 	push: Push,
+	read: ProviderReader,
 ): Promise<HttpResponse> {
 	if (
 		ctx.principal?.kind !== "person" ||
@@ -222,6 +227,7 @@ async function handle(
 				headers: { "cache-control": "no-store" },
 				value: {
 					attachments: true,
+					modelPicker: true,
 					pushAvailable: await push.ready(ctx),
 					projectSetup: true,
 					companion: { id: "bscott.duomobile", version: mobileVersion },
@@ -254,6 +260,9 @@ async function handle(
 		}
 		if (
 			(action !== "thread" &&
+				action !== "models" &&
+				action !== "modelStatus" &&
+				action !== "setModel" &&
 				action !== "steer" &&
 				action !== "steerFiles" &&
 				action !== "withdraw" &&
@@ -312,6 +321,14 @@ async function handle(
 			return { kind: "json", headers: { "cache-control": "no-store" }, value: { sent: true } };
 		}
 		const thread = await ctx.get(AgentConversation, target);
+		if (action === "models" || action === "modelStatus" || action === "setModel") {
+			if (!thread.view || !thread.entries) return denied;
+			const view = (await until(thread.view, () => true, ctx)) as ConversationView | null;
+			if (!view) return denied;
+			const value = await modelAction(args, target, view, read, ctx as Ctx<PiRoamPrincipal>);
+			if (typeof value === "number") return { kind: "error", status: value };
+			return { kind: "json", headers: { "cache-control": "no-store" }, value };
+		}
 		if (action === "stop" || action === "withdraw" || action === "restore") {
 			const reply = (changed: boolean) =>
 				({ kind: "json", headers: { "cache-control": "no-store" }, value: { changed } }) as const;
@@ -446,6 +463,7 @@ export default defineFacet((host) => {
 	});
 	contribute(host, mobile.id("http"), (self) => {
 		const panels = self.registry(DuoPanels);
+		const read = thingAs(self, ModelProvider);
 		const uploads = new Attachments();
 		const runtime = self.registry(ServerRuntime);
 		const push = new Push(async (ctx) => visibleSessions(ctx, await rootsOf(ctx)));
@@ -456,7 +474,9 @@ export default defineFacet((host) => {
 		});
 		self.contribute(Http, {
 			routes: {
-				[`POST ${mobile.route("v1")}`]: { handler: (req, ctx) => handle(req, ctx, panels.value, uploads, push) },
+				[`POST ${mobile.route("v1")}`]: {
+					handler: (req, ctx) => handle(req, ctx, panels.value, uploads, push, read),
+				},
 			},
 		});
 		return {};
