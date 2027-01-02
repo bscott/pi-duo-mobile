@@ -5,6 +5,7 @@ import {
 	checkValue,
 	contribute,
 	defineFacet,
+	isChordError,
 	PI_WORKSPACE,
 	RolePlaces,
 	SelectionList,
@@ -29,6 +30,7 @@ import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/w
 import { agentBadge, agents, badge, inboxPage } from "./activity.ts";
 import { loadProvider } from "./apns.ts";
 import { Attachments, attachmentIds, uploadInfo, uuid } from "./attachments.ts";
+import { history, references, resolveRefs } from "./conversation.ts";
 import { DuoPanels, type Extension } from "./duo-panel.ts";
 import { modelAction, type ProviderReader } from "./models.ts";
 import { documentText, imagesOf, resources, watchPanes } from "./panes.ts";
@@ -235,6 +237,7 @@ async function handle(
 					attachments: true,
 					modelPicker: true,
 					activityInbox: true,
+					conversationTools: true,
 					...(args.badges === "1" ? { requestCount: await badge(ctx).catch(() => null) } : {}),
 					pushAvailable: await push.ready(ctx),
 					projectSetup: true,
@@ -268,6 +271,11 @@ async function handle(
 		}
 		if (
 			(action !== "thread" &&
+				action !== "history" &&
+				action !== "mentions" &&
+				action !== "sendRefs" &&
+				action !== "steerRefs" &&
+				action !== "compact" &&
 				action !== "agents" &&
 				action !== "models" &&
 				action !== "modelStatus" &&
@@ -291,6 +299,45 @@ async function handle(
 		)
 			return bad;
 		const target = { session: session as SessionId, conversation: conversation as ConversationKey };
+		if (action === "history") {
+			const value = await history(target, args, ctx);
+			if (typeof value === "number") return { kind: "error", status: value };
+			return { kind: "json", headers: { "cache-control": "no-store" }, value };
+		}
+		const labels = async () =>
+			(await visibleSessions(ctx, await rootsOf(ctx))).map((r) => ({
+				id: r.id,
+				title: r.name || "Untitled session",
+			}));
+		if (action === "mentions" || action === "compact") {
+			const thread = await ctx.get(AgentConversation, target);
+			if (!thread.entries || !thread.view || !(await until(thread.view, () => true, ctx))) return denied;
+			if (action === "compact") {
+				if (!thread.compact) return denied;
+				if (
+					typeof args.instructions !== "string" ||
+					args.instructions.length > 12000 ||
+					Object.keys(args).some((k) => !["action", "session", "conversation", "instructions"].includes(k))
+				)
+					return bad;
+				const instructions = args.instructions.trim();
+				try {
+					await thread.compact(instructions ? { instructions } : {}, ctx);
+				} catch (error) {
+					if (isChordError(error) && error.code === "invalid") return { kind: "error", status: 409 };
+					throw error;
+				}
+				return { kind: "json", headers: { "cache-control": "no-store" }, value: { accepted: true } };
+			}
+			if (!thread.submit) return denied;
+			if ("refs" in args) {
+				const refs = await resolveRefs(args.refs, target, labels, ctx);
+				if (typeof refs === "number") return { kind: "error", status: refs };
+				return { kind: "json", headers: { "cache-control": "no-store" }, value: { readable: true } };
+			}
+			const rows = (await references(target, labels, ctx)).map(({ kind, id, label }) => ({ kind, id, label }));
+			return { kind: "json", headers: { "cache-control": "no-store" }, value: { rows } };
+		}
 		if (action === "attach") {
 			const upload = uploadInfo(args.name, args.size);
 			if (
@@ -306,23 +353,41 @@ async function handle(
 			if (value === 429) return { kind: "error", status: 429 };
 			return { kind: "json", headers: { "cache-control": "no-store" }, value };
 		}
-		if (action === "send" || action === "sendFiles" || action === "steer" || action === "steerFiles") {
+		const rich = action === "sendRefs" || action === "steerRefs";
+		if (rich || action === "send" || action === "sendFiles" || action === "steer" || action === "steerFiles") {
 			if (typeof text !== "string" || text.length > 12000 || typeof requestId !== "string" || !uuid.test(requestId))
 				return bad;
 			let ids: string[] | undefined;
-			if (action === "sendFiles" || action === "steerFiles") {
+			if (!rich && "refs" in args) return bad;
+			if (
+				rich &&
+				Object.keys(args).some(
+					(k) => !["action", "session", "conversation", "requestId", "text", "refs", "attachments"].includes(k),
+				)
+			)
+				return bad;
+			if (action === "sendFiles" || action === "steerFiles" || (rich && "attachments" in args)) {
 				ids = attachmentIds(args.attachments);
-				const fields = ["action", "session", "conversation", "text", "requestId", "attachments"];
+				const fields = ["action", "session", "conversation", "text", "requestId", "attachments", "refs"];
 				if (!ids || Object.keys(args).some((k) => !fields.includes(k))) return bad;
-			} else if (!text.trim() || "attachments" in args) return bad;
+			} else if ((!rich && !text.trim()) || "attachments" in args) return bad;
 			const thread = await ctx.get(AgentConversation, target);
 			if (!thread.submit) return denied;
-			const parts = ids ? await uploads.parts(target, ids, text, ctx) : [text];
+			const refs = rich ? await resolveRefs(args.refs, target, labels, ctx) : [];
+			if (typeof refs === "number") return { kind: "error", status: refs };
+			const parts = ids ? await uploads.parts(target, ids, text, ctx) : text ? [text] : [];
 			if (typeof parts === "number") return { kind: "error", status: parts };
+			if (refs.length) {
+				if (parts.length) parts.push("\n");
+				for (const [i, ref] of refs.entries()) {
+					if (i) parts.push(" ");
+					parts.push(ref);
+				}
+			}
 			await thread.submit(
 				{
 					parts,
-					whenBusy: action === "steer" || action === "steerFiles" ? "steer" : "followUp",
+					whenBusy: action === "steerRefs" || action === "steer" || action === "steerFiles" ? "steer" : "followUp",
 					requestId: `duo:${requestId}`,
 				},
 				ctx,
@@ -444,6 +509,9 @@ async function handle(
 						}
 					: {}),
 				more: before !== undefined,
+				...(args.tools === "1"
+					? { before: before === undefined ? null : String(before), canCompact: !!thread.compact }
+					: {}),
 				...(args.requests === "1"
 					? { requests: await prompts(target.session, conversation, ctx).catch(() => []) }
 					: {}),

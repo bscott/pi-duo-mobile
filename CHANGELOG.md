@@ -1,5 +1,11 @@
 # Duo Mobile
 
+## [0.11.0] - 2027-01-01
+
+- Page and search committed messages, with surrounding context for selected results. The same visible-text projection excludes private expansions, tool output and summaries.
+- Send structured people, Pi and session mentions with an optional file batch. Re-resolve every selection and check agent readability before submission.
+- Expose manual context compaction only with Configure. New tools are opt-in; older clients keep their existing wire format.
+
 ## [0.10.0]
 
 Pi Duo build 21: the signed-in person’s paged request Inbox (actionable, all open and closed), an optional exact actionable count, and read-only session subagent lists and activity counts. Existing chat and form links keep working. No new mutation endpoints.
