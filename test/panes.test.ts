@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { it } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { agentTool, BACKGROUND_CONTEXT as context, Workspace } from "@earendil-works/pi-roam/v1";
+import { BoardKind } from "@earendil-works/pi-roam/v1/canvas";
 import { Project } from "@earendil-works/pi-roam/v1/coding";
 import { INPUT_ENTRY } from "@earendil-works/pi-roam/v1/harness";
 import { WidgetKind } from "@earendil-works/pi-roam/v1/html-widgets";
@@ -104,6 +105,7 @@ it("opens real documents and returns images only through their granted session",
 				},
 				ctx,
 			);
+			await here.makeThing!({ kind: BoardKind.name, name: "Sketch", input: {} }, ctx);
 			return { session, local, widget };
 		}, context);
 		const post = (fields: Record<string, string>, auth = token) =>
@@ -123,6 +125,7 @@ it("opens real documents and returns images only through their granted session",
 		assert.equal((await read({ action: "thread" })).panes, undefined);
 		const query = { action: "thread", panes: "1" };
 		const first = await read(query);
+		assert.ok(first.panes.some((p) => p.source === BoardKind.name && p.kind === "web" && p.title === "Sketch"));
 		assert.ok(first.panes.some((p) => p.thing === local && p.kind === "document"));
 		assert.deepEqual(
 			first.panes.find((p) => p.thing === widget),

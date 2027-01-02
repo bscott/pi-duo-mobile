@@ -1,5 +1,10 @@
 # Duo Mobile
 
+## [0.13.0] - 2027-01-01
+
+- Browse a session’s working folder and read bounded plain-text files through Pi Files, subject to the signed-in person’s access. No writes, arbitrary machine selectors or download links.
+- Include readable session-local canvas boards in the artifact list, including boards without a recent Open event. Live Changes, Terminals and Canvas use Pi’s own authenticated views, not new shell or Git endpoints.
+
 ## [0.12.0] - 2027-01-01
 
 - Inspect and rename sessions and projects using the caller's workspace permissions. Archive inactive sessions and restore them through the visible archive. No delete or project archive.

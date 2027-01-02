@@ -40,6 +40,7 @@ import { locations, startOptions } from "./projects.ts";
 import { Push } from "./push.ts";
 import { prompts } from "./requests.ts";
 import { activeRun, pendingInputs, recovery, transcript } from "./transcript.ts";
+import { workspaceFile } from "./workspace.ts";
 
 const recent = mobile.selection("recent", {
 	kinds: [SessionWorkspace],
@@ -245,6 +246,7 @@ async function handle(
 					activityInbox: true,
 					conversationTools: true,
 					management: true,
+					workspaceTools: true,
 					...(args.badges === "1" ? { requestCount: await badge(ctx).catch(() => null) } : {}),
 					pushAvailable: await push.ready(ctx),
 					projectSetup: true,
@@ -278,6 +280,8 @@ async function handle(
 		}
 		if (
 			(action !== "thread" &&
+				action !== "workspaceFolder" &&
+				action !== "workspaceText" &&
 				action !== "history" &&
 				action !== "mentions" &&
 				action !== "sendRefs" &&
@@ -306,6 +310,11 @@ async function handle(
 		)
 			return bad;
 		const target = { session: session as SessionId, conversation: conversation as ConversationKey };
+		if (action === "workspaceFolder" || action === "workspaceText") {
+			const value = await workspaceFile(target, args, ctx);
+			if (typeof value === "number") return { kind: "error", status: value };
+			return { kind: "json", headers: { "cache-control": "no-store" }, value };
+		}
 		if (action === "history") {
 			const value = await history(target, args, ctx);
 			if (typeof value === "number") return { kind: "error", status: value };

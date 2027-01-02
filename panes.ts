@@ -34,7 +34,7 @@ const validID = (s: unknown): s is ThingId =>
 function describe(row: ThingListRow, workspace: WorkspaceId): Resource | undefined {
 	if (!row.letIn || !row.available || row.hidden || row.blocked || !validID(row.thing)) return;
 	const doc = row.kind === DocumentKind.name;
-	if (doc && !row.ticks.includes("read")) return;
+	if ((doc || row.kind === "pi.canvas.board") && !row.ticks.includes("read")) return;
 	return {
 		id: `thing:${row.thing}`,
 		title: row.name || "Untitled",
@@ -133,7 +133,13 @@ export async function resources(session: SessionId, entries: readonly unknown[],
 		const watch = await list.list.watch(ctx);
 		try {
 			for (const row of watch.value.rows) {
-				if (row.fixed || (!row.view && row.kind !== DocumentKind.name && row.kind !== "pi.html-widgets.widget"))
+				if (
+					row.fixed ||
+					(!row.view &&
+						row.kind !== DocumentKind.name &&
+						row.kind !== "pi.canvas.board" &&
+						row.kind !== "pi.html-widgets.widget")
+				)
 					continue;
 				const r = describe(row, session);
 				if (r) here.set(row.thing, r);

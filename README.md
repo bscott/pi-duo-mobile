@@ -9,7 +9,7 @@ This repository is the **server plugin only**. It does not include the iOS app o
 On the computer running Pi Roam, have the **Pi owner** run the following with Pi Roam running. Tested against Pi Roam 1.12.0. Git must be available on the server.
 
 ```sh
-pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.12.0
+pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.13.0
 ```
 
 Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness, Coding, Model providers, Files and Mentions plugins enabled. Chat needs no separate web server, port or API key. If you already installed a local copy, update that installation instead of adding a second source.
@@ -100,3 +100,7 @@ Browse older messages or search one conversation. Results and surrounding messag
 ### Management (0.12.0)
 
 Manage names, archive idle sessions and restore sessions from Pi Duo. Renaming a project does not change its folder. Archiving affects everyone, including other devices, and makes session contents unavailable until restored. No delete, permission editing, moves or project archiving. Provider management is scoped to providers available to a session and readable by its user. Cache changes are provider-wide, not local preferences. Keeping a prompt cache warm can incur model charges. Use Pi’s own provider UI for credentials and accounts.
+
+### Workspace panes (0.13.0)
+
+Browse the main session’s current working folder and read small text files. This is a convenience view of Pi Files: the caller’s existing Files and session permissions apply. Use a dedicated project folder with appropriate machine grants, not a folder containing credentials. Readable boards are listed with other session artifacts. Pi Duo uses the installed Pi Roam Changes, Terminals and Canvas plugins for live interactions; no command runner, Git shell or terminal token endpoint is added to Duo Mobile.

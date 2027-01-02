@@ -49,7 +49,7 @@ export async function inboxPage(args: Record<string, unknown>, ctx: Ctx) {
 	};
 }
 
-async function registry(session: SessionId, ctx: Ctx) {
+export async function registry(session: SessionId, ctx: Ctx) {
 	if (ctx.principal?.kind !== "person") throw Error("Person required");
 	const access = await ctx.get(SessionAccess, { session, callerKey: callerKey(ctx.principal as PiRoamPrincipal) });
 	const answer = await until(access.answer, () => true, ctx);
