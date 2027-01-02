@@ -81,6 +81,18 @@ it("guards run controls by caller, item, conversation and live run", async (t) =
 		}
 		assert.ok(live.controls?.run);
 		const run = live.controls.run;
+		// Wait for Pi's workspace activity projection, then ensure a running session can't be archived.
+		const peek = async () => {
+			const res = await post({ action: "workspaceInfo", workspace: session });
+			assert.equal(res.status, 200);
+			return (await res.json()) as { canArchive: boolean };
+		};
+		for (let i = 0; i < 40 && (await peek()).canArchive; i++) await delay(50);
+		assert.equal((await peek()).canArchive, false);
+		assert.equal(
+			(await post({ action: "archiveSession", workspace: session, parent: project, expected: "Faux" })).status,
+			409,
+		);
 		assert.equal(live.controls.stop, true);
 		assert.equal(live.controls.send, true);
 		assert.equal((await read(viewer)).controls?.send, false);

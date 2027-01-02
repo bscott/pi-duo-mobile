@@ -32,6 +32,7 @@ import { loadProvider } from "./apns.ts";
 import { Attachments, attachmentIds, uploadInfo, uuid } from "./attachments.ts";
 import { history, references, resolveRefs } from "./conversation.ts";
 import { DuoPanels, type Extension } from "./duo-panel.ts";
+import { manage, management } from "./management.ts";
 import { modelAction, type ProviderReader } from "./models.ts";
 import { documentText, imagesOf, resources, watchPanes } from "./panes.ts";
 import { mobilePlugin as mobile, mobileVersion } from "./plugin.ts";
@@ -206,6 +207,11 @@ async function handle(
 			if (typeof value === "number") return { kind: "error", status: value };
 			return { kind: "json", headers: { "cache-control": "no-store" }, value };
 		}
+		if (management(action)) {
+			const value = await manage(args, read, ctx as Ctx<PiRoamPrincipal>);
+			if (typeof value === "number") return { kind: "error", status: value };
+			return { kind: "json", headers: { "cache-control": "no-store" }, value };
+		}
 		if (action === "requestInbox") {
 			const value = await inboxPage(args, ctx);
 			if (value === 400) return bad;
@@ -238,6 +244,7 @@ async function handle(
 					modelPicker: true,
 					activityInbox: true,
 					conversationTools: true,
+					management: true,
 					...(args.badges === "1" ? { requestCount: await badge(ctx).catch(() => null) } : {}),
 					pushAvailable: await push.ready(ctx),
 					projectSetup: true,

@@ -9,7 +9,7 @@ This repository is the **server plugin only**. It does not include the iOS app o
 On the computer running Pi Roam, have the **Pi owner** run the following with Pi Roam running. Tested against Pi Roam 1.12.0. Git must be available on the server.
 
 ```sh
-pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.11.0
+pi-roam plugin install git:github.com/bscott/pi-duo-mobile@v0.12.0
 ```
 
 Review the source and confirm the installation. In **This Pi → Plugins**, check that **Duo Mobile** is enabled. Keep the built-in Sessions, Harness, Coding, Model providers, Files and Mentions plugins enabled. Chat needs no separate web server, port or API key. If you already installed a local copy, update that installation instead of adding a second source.
@@ -96,3 +96,7 @@ Build 19 can steer at the next step, queue a follow-up, stop a run, and take you
 ### Conversation tools (0.11.0)
 
 Browse older messages or search one conversation. Results and surrounding messages are limited to the standard mobile transcript. A person can add up to eight structured references from their session's people list, its own Pi and other sessions they can see. Session references require the agent to have access too; choosing one never grants access. Manual `/compact` uses Pi's existing Configure permission. It can use model tokens and affects the shared conversation. No client-side command runs just by reading a message.
+
+### Management (0.12.0)
+
+Manage names, archive idle sessions and restore sessions from Pi Duo. Renaming a project does not change its folder. Archiving affects everyone, including other devices, and makes session contents unavailable until restored. No delete, permission editing, moves or project archiving. Provider management is scoped to providers available to a session and readable by its user. Cache changes are provider-wide, not local preferences. Keeping a prompt cache warm can incur model charges. Use Pi’s own provider UI for credentials and accounts.

@@ -1,5 +1,10 @@
 # Duo Mobile
 
+## [0.12.0] - 2027-01-01
+
+- Inspect and rename sessions and projects using the caller's workspace permissions. Archive inactive sessions and restore them through the visible archive. No delete or project archive.
+- Inspect the session's readable model providers, refresh supported catalogs, and manage provider-wide prompt cache preferences with the existing Manage grant. Never fetch credentials, headers or provider diagnostics.
+
 ## [0.11.0] - 2027-01-01
 
 - Page and search committed messages, with surrounding context for selected results. The same visible-text projection excludes private expansions, tool output and summaries.
