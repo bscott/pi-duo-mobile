@@ -25,11 +25,17 @@ import {
 	serveSelections,
 	thingAs,
 } from "@earendil-works/pi-roam/v1/server";
-import { AgentConversation, type SessionSummary, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import {
+	AgentConversation,
+	SessionPresence,
+	type SessionSummary,
+	SessionWorkspace,
+} from "@earendil-works/pi-roam/v1/sessions";
 import type { ConversationView, EntryRecord } from "@earendil-works/pi-roam/v1/web";
 import { agentBadge, agents, badge, inboxPage } from "./activity.ts";
 import { loadProvider } from "./apns.ts";
 import { Attachments, attachmentIds, uploadInfo, uuid } from "./attachments.ts";
+import { collaboration, sessionPlugins } from "./collaboration.ts";
 import { history, references, resolveRefs } from "./conversation.ts";
 import { DuoPanels, type Extension } from "./duo-panel.ts";
 import { manage, management } from "./management.ts";
@@ -247,6 +253,7 @@ async function handle(
 					conversationTools: true,
 					management: true,
 					workspaceTools: true,
+					collaboration: true,
 					...(args.badges === "1" ? { requestCount: await badge(ctx).catch(() => null) } : {}),
 					pushAvailable: await push.ready(ctx),
 					projectSetup: true,
@@ -280,6 +287,9 @@ async function handle(
 		}
 		if (
 			(action !== "thread" &&
+				action !== "here" &&
+				action !== "sessionPlugins" &&
+				action !== "sendPeople" &&
 				action !== "workspaceFolder" &&
 				action !== "workspaceText" &&
 				action !== "history" &&
@@ -310,6 +320,31 @@ async function handle(
 		)
 			return bad;
 		const target = { session: session as SessionId, conversation: conversation as ConversationKey };
+		if (action === "here" || action === "sessionPlugins" || action === "sendPeople") {
+			const fields = ["action", "session", "conversation"];
+			if (action === "sendPeople") fields.push("text", "requestId");
+			if (Object.keys(args).some((k) => !fields.includes(k))) return bad;
+			const { thread, here } = await collaboration(target, ctx);
+			const headers = { "cache-control": "no-store" };
+			if (action === "here") return { kind: "json", headers, value: await here() };
+			if (action === "sessionPlugins")
+				return { kind: "json", headers, value: { plugins: await sessionPlugins(ctx).catch(() => []) } };
+			if (
+				typeof text !== "string" ||
+				!text.trim() ||
+				text.length > 12000 ||
+				typeof requestId !== "string" ||
+				!uuid.test(requestId)
+			)
+				return bad;
+			if (!thread.submit) return denied;
+			// Never accept structured mentions: @Pi would redirect chat to the agent.
+			await thread.submit(
+				{ parts: [text], to: "people", whenBusy: "followUp", requestId: `duo:people:${requestId}` },
+				ctx,
+			);
+			return { kind: "json", headers, value: { sent: true } };
+		}
 		if (action === "workspaceFolder" || action === "workspaceText") {
 			const value = await workspaceFile(target, args, ctx);
 			if (typeof value === "number") return { kind: "error", status: value };
@@ -457,6 +492,7 @@ async function handle(
 		}
 		if (action === "watchPanes" || action === "document") {
 			if (!thread.entries) return denied;
+			if (action === "watchPanes" && args.here === "1") await ctx.get(SessionPresence, { session: target.session });
 			const value =
 				action === "watchPanes"
 					? await watchPanes(session as SessionId, ctx)

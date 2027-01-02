@@ -1,5 +1,10 @@
 # Duo Mobile
 
+## [0.14.0] - 2027-01-01
+
+- Show Pi chat messages addressed to people, and support explicitly sending plain text to people without starting an agent turn. Pi may receive these messages as context on its next input.
+- Optional session presence and discovery of compatible installed session panes under the signed-in caller’s own permissions.
+
 ## [0.13.0] - 2027-01-01
 
 - Browse a session’s working folder and read bounded plain-text files through Pi Files, subject to the signed-in person’s access. No writes, arbitrary machine selectors or download links.

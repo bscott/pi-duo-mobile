@@ -1,4 +1,5 @@
 import { drawnInput, INPUT_ENTRY, inputAuthor, inputMentions, saidParts } from "@earendil-works/pi-roam/v1/harness";
+import { ChatEntry } from "@earendil-works/pi-roam/v1/sessions";
 import type { EntryRecord } from "@earendil-works/pi-roam/v1/web";
 // Export only on-screen text; never send raw entries, prompts, expanded mentions, tool arguments or reasoning.
 export function transcript(items: readonly unknown[], details?: unknown) {
@@ -7,7 +8,11 @@ export function transcript(items: readonly unknown[], details?: unknown) {
 	for (const item of items) {
 		const e = item as EntryRecord;
 		const m = e.model?.[0];
-		if (e.kind === "pi.assistant" && m?.role === "assistant") {
+		if (ChatEntry.is(e)) {
+			const { author, said } = e.data;
+			if (author?.kind === "person" && typeof author.name === "string" && typeof said === "string" && said.trim())
+				messages.push({ id: e.id, author: `${author.name} · To people`, assistant: false, text: said });
+		} else if (e.kind === "pi.assistant" && m?.role === "assistant") {
 			const text = m.content
 				.flatMap((p) => (p.type === "text" ? [p.text] : []))
 				.join("")

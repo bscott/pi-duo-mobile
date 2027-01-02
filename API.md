@@ -136,3 +136,11 @@ Run `node starter.mjs /path/to/new-folder author.plugin-name` to generate a stan
 - `workspaceFolder` returns `{rows:[{name,directory,size,modified}],cut}`. Up to 1,000 scanned entries per directory and 32 levels, no absolute paths or capabilities.
 - `workspaceText` returns `{text}` for text files up to 300,000 bytes. 413 for over-limit and 422 for unsupported content. Never treat text as executable HTML.
 - `thread` with `panes:"1"` can list `source:"pi.canvas.board"` with the normal workspace and thing IDs. No board, terminal or Git data is embedded in chat. Pi’s respective views perform their own admission and writes.
+
+## Collaboration (0.14.0)
+
+`sessions.collaboration` advertises the following on the current main `session` and `conversation`:
+
+- `here`: `{send, people: [{name,me}],count}` from Pi’s live SessionHere and the conversation’s Submit grant. Up to 100 names. Not the access list. `watchPanes` accepts optional `here:"1"` to hold SessionPresence for the duration of the foreground long poll. Like a browser leaving, a dropped client can take a short time to disappear.
+- `sendPeople`: `text` (1–12,000 UTF-16 units, nonblank), `requestId` (UUID). Only text: no files, structured mentions, prompt expansion or automatic redirection to the agent. Returns `{sent:true}`. Reuse the same ID only for the same send. Visible chat entries appear in thread/history as the person’s words with an author suffix “· To people”. They do not prompt Pi but can be included in the next agent input by Pi Roam itself.
+- `sessionPlugins`: `{plugins:[...]}` returns only fixed supported identifiers from the caller’s loaded plugin list; empty without Plugins access. Native clients must independently allowlist pane types and form routes on the selected origin. No executable code, paths, credentials or configuration are returned.
